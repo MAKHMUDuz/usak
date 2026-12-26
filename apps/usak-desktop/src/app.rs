@@ -1,0 +1,132 @@
+//! Uygulama başlatma: QGuiApplication + QQmlApplicationEngine.
+
+use std::env;
+use std::process::ExitCode;
+
+use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
+
+const QML_ENTRY: &str = "qrc:/qt/qml/org/usak/desktop/qml/Main.qml";
+const DESKTOP_FILE_NAME: &str = "org.usak.desktop";
+const KDE_STYLE: &str = "org.kde.desktop";
+
+/// Qt Wayland'in cursor-shape-v1 protokolünü devre dışı bırakan ortam değişkeni.
+/// Qt bu değişkeni virgülle ayrılmış arayüz adları listesi olarak okur.
+const DISABLED_WAYLAND_INTERFACES_ENV: &str = "QT_WAYLAND_DISABLED_INTERFACES";
+const CURSOR_SHAPE_INTERFACE: &str = "wp_cursor_shape_manager_v1";
+
+/// Mevcut `QT_WAYLAND_DISABLED_INTERFACES` değerine cursor-shape arayüzünü ekler.
+///
+/// KWin 6.8 + Qt 6.12'de `wp_cursor_shape_v1` üzerinden istenen `default` imleç,
+/// pencere aktif değilken artı/crosshair olarak çiziliyor. Qt'nin KDE tema
+/// imlecini (normal ok) kendi Xcursor bitmap yoluyla çizmesi için bu arayüzü
+/// kapatıyoruz; kullanıcının eklediği diğer devre dışı arayüzler korunur.
+fn merge_disabled_wayland_interfaces(current: Option<&str>) -> String {
+    let current = current.unwrap_or_default();
+    if current
+        .split(',')
+        .any(|interface| interface.trim() == CURSOR_SHAPE_INTERFACE)
+    {
+        return current.to_string();
+    }
+    let trimmed = current.trim_end_matches(',');
+    if trimmed.trim().is_empty() {
+        CURSOR_SHAPE_INTERFACE.to_string()
+    } else {
+        format!("{trimmed},{CURSOR_SHAPE_INTERFACE}")
+    }
+}
+
+fn disable_cursor_shape_protocol() {
+    let current = std::env::var(DISABLED_WAYLAND_INTERFACES_ENV).ok();
+    let updated = merge_disabled_wayland_interfaces(current.as_deref());
+    // QGuiApplication oluşturulmadan ve Qt Wayland bağlantısı kurulmadan önce
+    // ayarlanmalı; bu noktada süreç tek iş parçacıklıdır.
+    std::env::set_var(DISABLED_WAYLAND_INTERFACES_ENV, updated);
+}
+
+pub fn run() -> ExitCode {
+    disable_cursor_shape_protocol();
+
+    if let Err(error) = usak_logging::init("usak-desktop", "info") {
+        eprintln!("usak-desktop: günlük başlatılamadı: {error}");
+    }
+    tracing::info!("usak-desktop başlatılıyor");
+
+    let mut app = QGuiApplication::new();
+    if app.is_null() {
+        tracing::error!("QGuiApplication oluşturulamadı");
+        return ExitCode::FAILURE;
+    }
+
+    QGuiApplication::set_desktop_file_name(&QString::from(DESKTOP_FILE_NAME));
+
+    if env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
+        QQuickStyle::set_style(&QString::from(KDE_STYLE));
+    }
+
+    let mut engine = QQmlApplicationEngine::new();
+    if engine.is_null() {
+        tracing::error!("QQmlApplicationEngine oluşturulamadı");
+        return ExitCode::FAILURE;
+    }
+
+    // Yükleme hatasında pencere hiç açılmadan yüksek çıkış koduyla sonlan.
+    let _failure_guard = engine.as_mut().map(|engine| {
+        engine.on_object_creation_failed(|_, _| {
+            tracing::error!("QML kök nesnesi oluşturulamadı");
+            std::process::exit(1);
+        })
+    });
+
+    if let Some(engine) = engine.as_mut() {
+        engine.load(&QUrl::from(QML_ENTRY));
+    }
+
+    match app.as_mut() {
+        Some(app) => ExitCode::from(app.exec().clamp(0, 255) as u8),
+        None => ExitCode::FAILURE,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disables_cursor_shape_interface_when_env_is_unset() {
+        assert_eq!(
+            merge_disabled_wayland_interfaces(None),
+            "wp_cursor_shape_manager_v1"
+        );
+        assert_eq!(
+            merge_disabled_wayland_interfaces(Some("")),
+            "wp_cursor_shape_manager_v1"
+        );
+        assert_eq!(
+            merge_disabled_wayland_interfaces(Some("   ")),
+            "wp_cursor_shape_manager_v1"
+        );
+    }
+
+    #[test]
+    fn preserves_user_disabled_interfaces_and_appends_cursor_shape() {
+        assert_eq!(
+            merge_disabled_wayland_interfaces(Some("zwp_primary_selection_device_manager_v1")),
+            "zwp_primary_selection_device_manager_v1,wp_cursor_shape_manager_v1"
+        );
+        assert_eq!(
+            merge_disabled_wayland_interfaces(Some("zwp_foo,")),
+            "zwp_foo,wp_cursor_shape_manager_v1"
+        );
+    }
+
+    #[test]
+    fn does_not_duplicate_cursor_shape_interface() {
+        let existing = "zwp_foo, wp_cursor_shape_manager_v1";
+        assert_eq!(merge_disabled_wayland_interfaces(Some(existing)), existing);
+        assert_eq!(
+            merge_disabled_wayland_interfaces(Some("wp_cursor_shape_manager_v1")),
+            "wp_cursor_shape_manager_v1"
+        );
+    }
+}

@@ -1,6 +1,12 @@
-# JARVIS — JQS 1000 Kalite Değerlendirmesi (PHASE 1 geçici)
+# USAK — JQS 1000 Kalite Değerlendirmesi (PHASE 1 geçici)
 
 **Tarih:** 2026-12-26
+
+> **Güncelleme notu (2026-12-26):** Bu belge PHASE 1 kapsamı için alınmış
+> tarihsel bir anlık görüntüdür; puanlar PHASE 2+3 öncesidir ve güncel
+> değildir. Güncel durum/eksikler için `docs/PHASE2_3_REPORT.md` ve
+> `docs/PROJECT_STATE.md` esas alınır. Yeni bir JQS puanlaması yapılmamıştır.
+
 **Uyarı:** Bu puanlama ürünün tamamı için değil, **PHASE 1'de uygulanan
 kapsam** için kanıtlanmış olgunluktur. Ses ve ajan özellikleri henüz
 geliştirilmediği için ilgili alanlar 0'dır; bu bir başarısızlık değil, kapsam

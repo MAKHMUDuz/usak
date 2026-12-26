@@ -1,55 +1,94 @@
-# JARVIS — Performans Baseline (PHASE 1)
+# USAK — Performans Ölçümleri (PHASE 1 baseline + PHASE 2/3 gerçek ölçümler)
 
 **Ölçüm tarihi:** 2026-12-26
-**Ortam:** Arch Linux, KDE Plasma 6.8.4 Wayland, Ryzen 7 7735HS, 30 GiB RAM,
-RTX 4060 8 GB (PHASE 1'de GPU kullanılmıyor).
-**Profil:** `dev` (debug) binary'ler (`target/debug/jarvisd`,
-`target/debug/jarvis-desktop`); release profili ölçülmedi.
-**Yöntem:** `/proc/<pid>/status` (`VmRSS`, `VmHWM`) ve `/proc/<pid>/stat`
-(`utime+stime`, `SC_CLK_TCK=100`); 15 saniyelik boşta örneklem. Başlangıç
-süresi: süreç başlatma anından `jarvis-desktop` günlüğündeki `ui.ready`
-(QML `Component.onCompleted` → `DaemonBridge::ready()`) satırına kadar geçen
-duvar saati süresi (5 ms çözünürlüklü bash döngüsü). Bu bir çekirdek/kullanıcı
-profili değil, üst sınır niteliğinde bir gözlemdir; mikrobenchmark değildir.
+**Ortam:** Arch Linux, KDE Plasma 6.8.4 Wayland, AMD Ryzen 7 7735HS (16 iş
+parçacığı), 30 GiB RAM, NVIDIA RTX 4060 8 GB (Vulkan whisper-server).
+**Profil:** `dev` (debug) binary'ler; release profili ölçülmedi. Süreler
+duvar saati (`time.time()` / `date` tabanlı) ve gerçek E2E olay zaman
+damgalarıdır; tek örneklemdir, p50/p95 değildir.
 
-## 1. Ölçülen değerler
+## 1. PHASE 1 baseline (Wayland, gerçek pencere)
 
-| Metrik | Ölçüm | Hedef | Durum |
-|---|---:|---:|---|
-| Desktop RSS (boşta) | 217.848 kB ≈ **212,7 MiB** | — | Baseline |
-| Daemon RSS (boşta) | 6.484 kB ≈ **6,3 MiB** | — | Baseline |
-| Toplam RSS (UI + daemon) | ≈ **219,0 MiB** | ≤ 250 MB | **Karşılandı** |
-| Desktop VmHWM | 217.848 kB (artış yok) | — | Stabil |
-| Desktop idle CPU (15 sn ort.) | **%0,067** (tek çekirdek yüzdesi) | ≤ %1 | **Karşılandı** |
-| Daemon idle CPU (15 sn ort.) | **%0,000** | ≤ %1 | **Karşılandı** |
-| Başlangıç (süreç → `ui.ready`) | **163–287 ms** (temiz son çalıştırma 163 ms; ilk ölçüm 265 ms, ikinci 270 ms) | ≤ 2 sn | **Karşılandı** |
-| Boşta denetim aralığı | 2 sn | — | 800 ms timeout |
-| Socket / runtime izinleri | `0600` / `0700` | — | Doğrulandı |
+| Metrik | Değer |
+|---|---:|
+| Desktop RSS / VmHWM (Wayland, boşta) | 217.848 kB ≈ **212,7 MiB** |
+| Daemon RSS (boşta, PHASE 1) | 6.484 kB ≈ **6,3 MiB** |
+| Toplam boşta RSS | ≈ **219 MiB** (hedef ≤ 250 MB) |
+| Desktop boşta CPU (15 sn ort.) | **%0,067** |
+| Daemon boşta CPU (15 sn ort.) | **%0,000** |
+| Başlangıç (süreç → `ui.ready`) | **163–287 ms** (temiz çalıştırma 163 ms) |
 
-Notlar:
-- 5 saniyelik kısa bir ilk örnekte desktop CPU %1,2 görülmüştür (başlatma ve
-  ilk probe ısınması); 15 saniyelik kararlı örnekte %0,067 ölçülmüştür.
-  Raporlanan değer 15 sn örneğidir ve bu ayrım gizlenmemelidir.
-- Debug binary boyutları: `jarvisd` 36,8 MB, `jarvis-desktop` 97,9 MB
-  (sembol/debug bilgisi dahil; release boyutu değildir).
-- İlk fazda AI modeli yüklenmediği için "model yüklenmemiş idle RAM"
-  doğrudan bu 219 MiB toplamıdır.
+## 2. PHASE 2/3 bellek ve başlangıç gözlemleri
 
-## 2. Ölçülmeyen / doğrulanmamış alanlar
+| Bileşen | Ölçüm | Koşul / yöntem |
+|---|---:|---|
+| `usakd` RSS | 19.032 kB ≈ **18,6 MiB** | debug binary, kayıtlı oturum DB'den yüklenmiş, whisper-server kapalı; `/proc/<pid>/status` |
+| `usak-desktop` RSS (offscreen, software Qt Quick) | 93.296 kB ≈ **91,1 MiB** | `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software`, 5 sn sonra; `/proc/<pid>/status` |
+| `usak-desktop` RSS (Wayland, yeni UI) | **Yeniden ölçülmedi** | PHASE 1 Wayland baseline 212,7 MiB; yeni sayfaların Wayland RSS'i ölçülmedi |
+| whisper-server (Vulkan, `ggml-large-v3-q5_0`) | RSS **160.044 kB ≈ 156,3 MiB**, GPU **1605 MiB** | model yüklü tek transkripsiyon sonrası `/proc` ve `nvidia-smi --query-compute-apps` |
+| Piper TTS Python süreci (tek cümle) | tepe RSS **233.592 kB ≈ 228,1 MiB** | `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss` |
+| Debug binary boyutları | `usakd` 126.644.528 bayt ≈ 120,8 MiB; `usak-desktop` 111.466.840 bayt ≈ 106,3 MiB | `ls -l`; sembol/debug bilgisi dahil, release değil |
+| Offscreen `ui.ready` gecikmesi | ~150 ms (log zaman damgası 50.604 → 50.754) | tek gözlem, soğuk başlatma değil |
 
-Aşağıdakiler PHASE 1'de özellik olarak bulunmadığından **ölçülmedi**; tahmini
-değer raporlanmaz:
+Not: Offscreen software Qt Quick RSS'i Wayland GPU compositing ile
+karşılaştırılabilir değildir; iki değer de kendi koşuluyla raporlanmıştır.
 
-- İlk transkript gecikmesi, STT model RSS/VRAM'i
-- TTS ilk ses gecikmesi (p50/p95), TTS model RSS/VRAM'i
-- Toplam ilk ses gecikmesi (ajan + STT + TTS)
-- Barge-in / yerel oynatma kesme gecikmesi (p95)
-- 8 saat kesintisiz çalışma soak testi
-- Release profili RSS/CPU/başlangıç
-- Çoklu ajan/oturum yük altında bellek ve IPC throughput'u
+## 3. PHASE 2 — OpenCode ACP gecikmeleri (gerçek süreç, debug)
 
-## 3. Optimizasyon politikası
+| İşlem | Ölçüm | Koşul |
+|---|---:|---|
+| `agent.status` (ilk keşif) | **0,782 sn** | `opencode --version` + auth durumu; her çağrıda tazelenir |
+| `session.create` (spawn + initialize + `session/new`) | **2,814 sn** | ilk oturum, gerçek `opencode acp` |
+| `chat.send` ack (istek kuyruğa alınınca) | **0,001 sn** | non-blocking; ajan arka planda |
+| Metin turu 1 tamamlanma | **1,95 sn** | "Tek cümleyle kendini tanıt" (5 delta) |
+| Metin turu 2 tamamlanma | **3,058 sn** | aynı oturum, "2+2 kaç?" → `4` |
+| `session.resume` sonrası tur | **1,034 sn** | "Sadece 'tamam' yaz." |
+| Yeniden başlatma sonrası `session.resume` | **2,816 sn** | yeni daemon süreci, aynı SQLite, yeni `opencode acp` |
+| İkinci eşzamanlı `chat.send` reddi | anında `conflict` | ağ/ajan beklemesi yok |
 
-- Ölçüm olmadan optimizasyon iddiası yoktur.
-- Ölçülen darboğazlar (ör. QML property güncelleme sıklığı) gerekirse
-  PHASE 3/4'te gerçek ses latency ölçümleriyle birlikte ele alınacaktır.
+Not: `session.create`/`resume` süreleri OpenCode model yapılandırmasının
+hazırlanmasını içerir; model çıkarım süresi tur tamamlanma süresine dahildir
+ve sağlayıcı yüküne göre değişir. Bu değerler tek örneklemdir, SLO değildir.
+
+## 4. PHASE 3 — Ses hattı gecikmeleri ve bellek (gerçek ölçüm)
+
+| Aşama | Ölçüm | Koşul |
+|---|---:|---|
+| whisper-server hazır olma (soğuk başlatma) | **512 ms** | `whisper-server --model ... -l tr -t 4`, 127.0.0.1 |
+| STT transkripsiyon (4,23 sn WAV) | **407 ms** | Vulkan aktif; RTF ≈ 0,10 |
+| Sesli tur 1: `voice.listen.stop` → `TranscriptFinal` | **0,333 sn** | 4,3 sn enjekte WAV, 16 kHz mono; kısmi çıkarım da yapılmış olabilir |
+| Sesli tur 2 aynı oturum: stop → `TranscriptFinal` | **0,338 sn** | aynı koşul |
+| Varsayılan mikrofon: stop → nihai transkript | **0,628 sn** | 1,8 sn kayıt, ortam konuşması; sunucu sıcak |
+| Ajan yanıtı (sesli tur 1) | **2,958 sn** | otomatik gönderilen transkript sonrası |
+| Ajan yanıtı (sesli tur 2) | **1,962 sn** | aynı oturum |
+| Tek cümle Piper sentezi (3,42 sn ses) | **0,618 sn** | Python süreci başlatma + model yükleme + sentez; RTF ≈ 0,18 |
+| İlk cümlenin oynatma tamamlanması (ajan bitiminden sonra) | **+3,963 sn** (tur 1), **+4,016 sn** (tur 2) | sentez + ~3,4 sn oynatma; ilk ses başlama anı ayrı ölçülmedi |
+| 3 cümlelik yanıtın tüm seslendirmesi (ajan bitiminden sonra `idle`) | **+16,465 sn** (tur 1), **+16,048 sn** (tur 2) | her cümle ayrı Piper süreci + `pw-play`; ses cihazı geçici loopback |
+| `voice.audio.stop` ack | **0,16 ms** | UDS round-trip |
+| Barge-in `interrupted` olayı | aynı ms | ack sonrası ilk olay |
+| Kuyruk/ses bellek payı | TTS kuyruğu 64 iş, kayıt tamponu ≤ 60 sn × 16 kHz × 2 bayt ≈ 1,92 MB | sabit sınırlar |
+
+Yorum:
+- STT hattı hızlıdır (Vulkan); en pahalı adım TTS'tir: her cümle yeni Python
+  süreciyle sentezlendiğinden yanıt başına toplam ses süresi ~16 sn'ye
+  ulaşmıştır. Bu, gerçek kullanıcı deneyiminde fark edilir bir gecikmedir;
+  kalıcı Piper süreci/streaming gelecekteki optimizasyon adayıdır.
+- İlk sesli yanıt (2,96 sn ajan + ~4 sn ilk cümle) toplamında ~7 sn
+  mertebesindedir; tek örneklemdir.
+- whisper-server modeli GPU'da ~1,6 GiB VRAM ve süreçte ~156 MiB RSS tutar;
+  daemon kapanınca kapatılır. Piper süreci iş bitince sonlanır.
+
+## 5. Ölçülmeyen / doğrulanmamış alanlar
+
+- Release profili performansı, p50/p95 dağılımları, çoklu eşzamanlı oturum
+  yükü altında CPU/RSS/gecikme.
+- 8 saat soak, bellek sızıntısı profili, düşük RAM/CPU'lu makinede çalışma.
+- Yeni arayüzün Wayland'daki RSS/CPU değerleri (offscreen ölçümü yukarıda).
+- Uzun ajan yanıtlarında TTS kuyruğu dolduğunda düşen cümle oranı.
+- Fiziksel hoparlör/mikrofon geri besleme (AEC yok) ölçümü.
+
+## 6. Optimizasyon politikası
+
+Ölçüm olmadan iyileştirme iddiası yoktur. Bilinen darboğaz TTS'in cümle
+başına süreç başlatmasıdır; ileride kalıcı süreç veya akışlı sentez
+eklenirse aynı ölçüm yöntemiyle önce/sonra raporlanmalıdır.

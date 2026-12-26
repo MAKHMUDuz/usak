@@ -9,7 +9,7 @@ Ortamda Qt 6.12.1, Kirigami 6.33.0, qmake6/qml6 ve GCC 16.2.1 vardır;
 `extra-cmake-modules` yoktur. KDE'nin Rust rehberi CXX-Qt kullanmaktadır.
 
 ## Karar
-- CXX-Qt 0.10.0 ile `DaemonBridge` Rust QObject'i QML'e `org.jarvis.desktop`
+- CXX-Qt 0.10.0 ile `DaemonBridge` Rust QObject'i QML'e `org.usak.desktop`
   statik QML modülü üzerinden açıldı.
 - Derleme tamamen Cargo + `cxx-qt-build` (`new_qml_module`,
   `link_qt_object_files`) ile yapılır; CMake/ECM PHASE 1'de gerekmez.

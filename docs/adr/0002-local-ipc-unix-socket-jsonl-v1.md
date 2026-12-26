@@ -10,8 +10,9 @@ uygulaması için gereksiz saldırı yüzeyi oluşturur.
 
 ## Karar
 - Taşıma: kullanıcıya özel Unix domain socket
-  (`$XDG_RUNTIME_DIR/jarvis/jarvisd.sock`, `0700` dizin, `0600` socket).
-- Kodlama: JSON Lines, her çerçeve en fazla 64 KiB.
+  (`$XDG_RUNTIME_DIR/usak/usakd.sock`, `0700` dizin, `0600` socket).
+- Kodlama: JSON Lines, her çerçeve en fazla 64 KiB (PHASE 2'de ajan yanıtları
+  ve olaylar için 256 KiB'e yükseltildi; bkz. ADR 0006).
 - Protokol sürümü `version` alanındadır; desteklenmeyen sürüm tipli
   `unsupported_version` hatası alır.
 - İstek/yanıt eşleşmesi `request_id` ile yapılır; istemci kimlik ve sürüm
@@ -19,6 +20,8 @@ uygulaması için gereksiz saldırı yüzeyi oluşturur.
 - Çerçeve okuma `fill_buf` tabanlı sınırlıdır; eşzamanlı bağlantılar 64 ile
   sınırlıdır, timeout'lar vardır.
 - Sync istemci UI dışı iş parçacığında kullanılır; daemon tarafı Tokio async.
+- PHASE 2/3'te protokol v1 genişletildi: ajan/oturum/sohbet/izin/ses istekleri,
+  ayrı bağlantıda `events.subscribe` olay akışı (`docs/PROTOCOLS.md`).
 
 ## Sonuçlar
 - Kolay hata ayıklanabilir, insan okunabilir mesajlar; ağ portu yok.

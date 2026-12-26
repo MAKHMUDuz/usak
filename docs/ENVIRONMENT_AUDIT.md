@@ -1,9 +1,12 @@
-# JARVIS — PHASE 0 Environment Audit
+# USAK — PHASE 0 Environment Audit
+
+> Tarihsel PHASE 0 kaydı (2026-12-26 başı). Güncel durum için
+> `docs/PROJECT_STATE.md` ve `docs/PHASE2_3_REPORT.md` esas alınır.
 
 **Denetim tarihi:** 2026-12-26 (UTC+kullanıcı oturumu)
 **Yöntem:** Salt okunur komutlar; paket kurulumu, servis değişikliği, sudo veya
 kullanıcı dosyası silme yapılmadı.
-**Proje konumu:** `/home/mahmud/Projects/jarvis` (yeni oluşturuldu, git deposu
+**Proje konumu:** `/home/mahmud/Projects/usak` (yeni oluşturuldu, git deposu
 `main` dalı ile başlatıldı). Çalışma dizini `/home/mahmud` bir git deposu
 değildi; mevcut `Projects/melyar` ve `Projects/muzenext` projelerine dokunulmadı.
 
@@ -112,7 +115,7 @@ Bu ajanlar PHASE 1 kapsamında çalıştırılmadı veya bağlanmadı.
 ## 9. Güvenlik gözlemleri
 
 - Kullanıcı runtime dizini `/run/user/1000` oturum açıldığında oluşturulmuş ve
-  yalnızca kullanıcıya ait (`drwx------`). JARVIS socket'i
-  `$XDG_RUNTIME_DIR/jarvis/jarvisd.sock` altında 0700 dizin / 0600 socket ile
+  yalnızca kullanıcıya ait (`drwx------`). USAK socket'i
+  `$XDG_RUNTIME_DIR/usak/usakd.sock` altında 0700 dizin / 0600 socket ile
   tutulacak; ağ portu açılmayacak.
 - Proje dizini altında önceden kullanıcı verisi yoktu.

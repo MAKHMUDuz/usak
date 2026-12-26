@@ -1,154 +1,164 @@
-# JARVIS — PROJECT STATE
+# USAK — PROJECT STATE
 
-**Son tamamlanan faz:** PHASE 1 — Project Foundation (PHASE 0 dahil)
+**Son tamamlanan faz:** PHASE 2 (OpenCode ACP v1) + PHASE 3 (yerel Türkçe ses)
 **Tarih:** 2026-12-26
-**Proje dizini:** `/home/mahmud/Projects/jarvis` (git deposu, `main` dalı)
-**Genel durum:** PHASE 1 kabul kriterleri karşılandı. PHASE 2 başlatılmadı.
+**Proje dizini:** `/home/mahmud/Projects/usak` (git deposu, `main` dalı; son
+commit `68c66bc` eski JARVIS adıyla; rename + cursor düzeltmesi + PHASE 2/3
+değişiklikleri çalışma ağacında **commit edilmemiş/untracked**)
+**Genel durum:** PHASE 2 ve PHASE 3 işlevsel olarak çalışıyor ve gerçek
+süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
+(aşağıda açıkça listelendi). Tam rapor: `docs/PHASE2_3_REPORT.md`.
 
 ## 1. Çalışan özellikler (kanıtlı)
 
 | Özellik | Kanıt |
 |---|---|
-| Ayrı süreç `jarvisd` daemon | Gerçek binary entegrasyon testleri; çalışma zamanında süreç PID'i |
-| Kullanıcıya özel Unix socket (`$XDG_RUNTIME_DIR/jarvis/jarvisd.sock`) | `stat`: dizin `700`, socket `600` |
-| Runtime dizini güvenliği, symlink/başka dosya reddi | `jarvisd` testleri (`non_socket_file_at_socket_path_is_never_removed`, stale test) |
-| Protokol v1 `health.get` | Python bağımsız istemci + `jarvis-ipc` istemcisi + testler |
-| Gerçek süreç bilgisi (sürüm, PID, uptime, UTC başlangıç) | Health JSON ve arayüzde `jarvisd 0.1.0`, PID, süre |
-| Desteklenmeyen protokol sürümü için tipli hata | `daemon_serves_health_over_unix_socket_and_shuts_down_cleanly` |
-| Bounded IPC (64 KiB çerçeve, 64 eşzamanlı bağlantı, timeout'lar) | Çerçeve testleri, 8 eşzamanlı istemci testi, kaynak kodu |
-| SIGINT/SIGTERM ile temiz kapanış, socket silme | Test + çalışma zamanı logu, çıkış kodu 0 |
-| Stale socket kurtarma, ikinci daemon reddi | Entegrasyon testleri |
-| Native Qt 6 + QML + Kirigami pencere (Wayland/KDE Plasma 6) | KWin `queryWindowInfo`: `caption: JARVIS`, `desktopFile: org.jarvis.desktop`, `width/height` |
-| CXX-Qt Rust–QML köprüsü + Rust arka plan izleme | Kaynak kodu; `DaemonBridge`; Qt ana iş parçacığı bloklanmaz; `ui.ready` logu |
-| Sol navigasyon: Genel Bakış, Sohbet, Ajanlar, Ayarlar | Wayland ekran görüntüleri |
-| Gerçek bağlantı durumu: "Bağlı" / "Bağlantı yok" | Aynı pencerede ardışık ekran görüntüleri: daemon yokken "Bağlantı yok", daemon başlatılınca "Bağlı" |
-| Bağlantı kopması/yeniden bağlanma tespiti | Debug log: `connected → disconnected → connected` (2 sn döngü); testler |
-| Desktop kapatılınca daemon çalışmaya devam eder | Kapatma sonrası bağımsız `health.get` başarılı |
-| Sahte durum yok | Sohbet/Ajanlar sayfaları açıkça "Henüz etkin değil"; Ayarlar salt okunur |
-| Domain sözleşmesi | `jarvis-domain` 10 test |
+| `usakd`: güvenli UDS, `0700`/`0600`, stale/ikinci örnek koruması, SIGTERM temiz kapanış | Önceki 4 entegrasyon testi + yeni 1 test; gerçek süreç |
+| IPC v1 genişletildi; 256 KiB sınırlı JSONL; ajan/oturum/sohbet/izin/ses/olay istekleri | `usak-ipc` 10 test; `daemon_integration` yeni yüzey testi |
+| `events.subscribe`: ayrı bağlantıda ack + `ServerEvent` akışı; 1024 kapasiteli yayın | Kod + canlı E2E python istemcisi + `EventStream` |
+| OpenCode keşfi (`opencode v2.6.7`, auth `authenticated`), `opencode acp` ACP v1 | Gerçek `agent.status`; adaptör testleri |
+| Resmî `agent-client-protocol 5.10.0` (Apache-2.0) ile initialize, `session/new`, prompt, streaming, cancel, close, resume | Adaptör 2 gerçek OpenCode testi + canlı daemon E2E |
+| Oturum oluşturma/listedeleme/sürdürme/kapatma; tek aktif tur guard'ı (`conflict`) | E2E: ikinci eşzamanlı `chat.send` reddedildi |
+| SQLite WAL kalıcılık (`agent_sessions`, `conversations`, `messages`, `user_version=1`) | `usak-persistence` 2 test; daemon yeniden başlatma sonrası 10 mesajlık geçmiş korundu |
+| Diskten gelen oturumlar `needs_resume`; `session.resume` (replay yok) | E2E restart: `send` önce `conflict`, `resume` 2,82 sn, geçmiş SQLite'tan |
+| Araç olayları ayrı (`ToolCall`/`ToolUpdate`) | Gerçek OpenCode `write`/`read` çağrıları E2E'de gözlendi |
+| İzin kapısı: UI'ya `PermissionRequested`, `permission.respond`, 300 sn timeout=red, seçenek doğrulama | Kod + IPC `not_found` testi; **gerçek OpenCode izin isteği tetiklenmedi** |
+| Masaüstü `WorkspaceBridge`: arka planda istek/olay işçileri, JSON durum özellikleri, tüm komut invokable'ları | Offscreen yükleme; işçi canlı daemon'a bağlandı (`connected=true sessions=1`) |
+| Sohbet sayfası (varsayılan): ortada büyük mikrofon, dinleme halkaları/dalga çubukları, konuşurken kıvılcımlar, mesaj balonları, izin kartı, durum yazıları | Gerçek Wayland penceresinde açıldı; `Dinliyorum…` durumu, animasyon ve gerçek kısmi transkript ("Sesim") ekran görüntüsüyle görüldü; QML `voice_listen_start` komutu Rust'a ulaştı |
+| Oturum otomatik hazırlama: hazır oturumu seç / disktekini sürdür / yoksa `HOME` ile aç | Gerçek açılış logları: `disk oturumu otomatik sürdürülüyor`, `otomatik OpenCode oturumu oluşturuluyor`; offscreen + Wayland |
+| Deterministik sesli safeword (`dur dur dur`, `iptal et`, `stop` ...) | `voice.rs` 2 birim testi; aktif turda `chat.cancel`, her durumda `voice.audio.stop`; ajana gönderilmez |
+| QML ad düzeltmesi (snake_case) + kısa tıklamada sessiz `idle` | Offscreen/Wayland yükleme + gerçek komut yolu; eski "her şey çizik/ölü" hatası giderildi |
+| Ajanlar sayfası: durum, yetenekler, auth yönlendirmesi, yeni oturum, oturum listesi (Aç/Sürdür/Kapat) | Yüklendi; artık oturum otomatik hazır olduğu için yetenekler gerçek bağlantıdan dolar; manuel tıklama testi yok |
+| Ayarlar sayfası: PipeWire mikrofon/hoparlör seçimi, cihaz yenileme, salt okunur socket | QML adları düzeltildi; manuel cihaz değiştirme testi yok |
+| Gerçek mikrofon yakalama (`pw-record` 16 kHz mono), 60 sn sınırlı tampon, `EnergyVad`, kısmi/nihai STT | Varsayılan fiziksel mikrofonla 1,8 sn PTT → 0,628 sn'de gerçek transkript |
+| Yerel STT: `WhisperServerStt` (Dikte whisper.cpp Vulkan `ggml-large-v3-q5_0`) | Gerçek Türkçe WAV → transkript; 0,33–0,41 sn |
+| Yerel TTS: `PiperTts` (`piper1-gpl` + `tr_TR-dfki-medium`), cümle filtreli | Gerçek sentez 0,62 sn/3,42 sn ses; gerçek oynatma E2E'de tamamlandı |
+| Sesli sohbet: PTT → STT final → otomatik `chat.send` aynı oturumda → streaming yanıt → cümle bazlı TTS/oynatma | İki sesli tur aynı oturumda; ayrıca iki metin turu |
+| Barge-in: `voice.audio.stop` TTS kuyruğu/oynatmayı generation ile keser; `chat.cancel` göndermez | E2E: ack 0,16 ms, `interrupted`, ajan `end_turn` ile tamamlandı |
+| Orijinal UI metni korunur; TTS için ayrı `SpeechFilter` kopyası | Kod; `usak-tts` 4 test |
+| Sahte durum yok | Başarısız/eksik STT, TTS, auth, resume, izin yolları açık hata gösterir |
 
-## 2. Çalışmayan / henüz olmayan özellikler
+## 2. Çalışmayan / henüz olmayan / doğrulanmayan
 
-- Ajan adaptörleri, ACP/Codex/Claude/Gemini, PTY: **yok** (PHASE 2/5/6)
-- Gerçek ajan oturumu, mesaj gönderme, streaming yanıt, izin talepleri: **yok**
-- SQLite kalıcılık, oturum kurtarma: **yok** (PHASE 2/7)
-- Mikrofon, STT, TTS, VAD, barge-in, ses oynatma: **yok** (PHASE 3/4)
-- Terminal sayfası / canlı terminal: **yok** (PHASE 6)
-- Sistem tepsisi, global kısayol, bildirim, DBus servisi, autostart,
-  KWallet/Secret Service: **yok**
-- Yapılandırma dosyası (TOML) ve UI'dan ayar değiştirme: **yok**
-- Eklenti sistemi / MCP: **yok** (PHASE 9)
-- Lisans dosyası: **yok** (kullanıcı kararı; `publish = false`)
-- CMake/ECM paketleme: **yok** (`extra-cmake-modules` kurulu değil)
+- **Kullanıcı geri bildirimi sonrası düzeltmeler:** (a) PTT basılı tutma
+  kesiliyordu: `listening` gelince düğme devre dışı kalıp `canceled` →
+  `voice_listen_stop` tetikliyordu; düğme artık dinleme sırasında etkin ve
+  `pttHeld` guard'ı var. (b) Sesli yanıt bazen gelmiyordu: TTS işçisi iş
+  kuyruğa girmeden önceki nesil artışını `stop_rx.changed()` ile hemen
+  tüketip ilk cümlenin işini sessizce atlıyordu; `borrow_and_update` tabanlı
+  `generation_is_current` eklendi, tek kelimelik `"tamam"` yanıtıyla
+  `preparing → playing → completed → idle` doğrulandı. (c) Doğallık analizi:
+  cümleler arasında sentez sıraya bağlı (önceki oynatma bitmeden sonraki
+  sentez başlamıyor → ~0.6 sn boşluk), `tr_TR-dfki-medium` orta kalite/robotik
+  ve her cümle ayrı Piper süreci; iyileştirme adayları prefetch'li
+  sentez/oynatma hattı ve daha doğal Türkçe ses modeli.
+- **Arayüz:** Yeni sade Sohbet sayfası gerçek Wayland penceresinde açıldı;
+  otomatik oturum, `connected=true`, `Dinliyorum…` durumu, animasyon ve
+  kısmi transkript görüldü. Ancak **gerçek fareyle basılı tutma**, ajan
+  konuşurken kıvılcım animasyonunun ekran görüntüsü, Ctrl+1..4 kısayolları
+  ve kullanıcının kendi sesiyle komut vermesi bu oturumda otomatik olarak
+  doğrulanmadı.
+- **Gerçek OpenCode `PermissionRequested`** akışı test edilemedi (OpenCode
+  yazma aracını izinsiz çalıştırdı); otomatik onay yok.
+- **Ajan üretirken barge-in:** kesme anında ajan tamamlanmıştı; "Dur, dosyayı
+  değiştirme" senaryosu ve ajan hâlâ token üretirken ses kesme test edilmedi.
+- **Fiziksel mikrofonla kontrollü kullanıcı komutu:** varsayılan mikrofonla
+  ortam konuşması transkripte edildi; kontrollü Türkçe test geçici
+  `pw-loopback` + Piper WAV ile yapıldı. Kullanıcının kendi sesiyle test yok.
+- **Echo cancellation yok:** PipeWire'da filtre yok; tam duplex/wake-word yok,
+  PTT-only. Ajan konuşurken PTT kapalı.
+- **Cross-restart `session.load` replay** kullanılmaz; resume sonrası geçmiş
+  yerelden gelir. OpenCode `loadSession` yeteneği raporlanır.
+- **TTS her yanıtı seslendirir** (metin turları dahil); sessiz yanıt ayarı yok.
+- STT/TTS çalışma zamanları kullanıcı alanındaki Dikte/Piper kurulumuna
+  bağımlıdır; otomatik indirici/kurucu yoktur. Başka makinede dosyalar yoksa
+  ilgili özellik dürüst hata verir.
+- TTS lisansı: `piper1-gpl` GPL-3.0-or-later, ses modeli CC BY-NC-SA 4.0
+  (ticari dağıtım uygun değil) — ADR 0008.
+- Codex/Claude/Gemini adaptörleri, terminal/PTY, politika motoru, plugin/MCP,
+  yapılandırma dosyası, sistem tepsisi/autostart, gizli bilgi deposu, release
+  profili, soak testleri: **yok** (sonraki fazlar).
 
 ## 3. Derleme, lint ve test sonuçları
 
 | Komut | Sonuç |
 |---|---|
-| `cargo fmt --all -- --check` | Başarılı |
+| `cargo fmt --all -- --check` | Başarılı (yazıldı, kontrol edildi) |
 | `cargo check --workspace` | Başarılı |
-| `cargo test --workspace` | **40 test, 0 başarısız** (domain 10, config 7, logging 2, ipc 10 [workspace feature birleştirmesiyle tokio dahil], jarvisd 4, desktop 7) |
-| `cargo test -p jarvis-ipc --features tokio` | **10 test** (async çerçeveleme dahil), 0 başarısız (varsayılan feature ile 9) |
+| `cargo test --workspace` | **70 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3: safeword 2 + TTS regresyon 1) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Başarılı, uyarı yok |
-| `cargo build -p jarvisd -p jarvis-desktop` | Başarılı |
+| `cargo build -p usakd -p usak-desktop` | Başarılı |
+| Offscreen `usak-desktop` + canlı daemon | `ui.ready` + otomatik oturum oluşturma/sürdürme, `connected=true`, QML kök hatası yok |
+| Gerçek Wayland pencere (yeni Sohbet) | Varsayılan sayfa Sohbet; otomatik oturum; `voice_listen_start` Rust'a ulaştı; `Dinliyorum…` + halka/dalga + kısmi transkript ekran görüntüsünde |
+| Gerçek E2E (Python IPC istemcileri) | Metin/OpenCode, araç olayları, restart-resume, iki sesli tur, barge-in, varsayılan mikrofon testleri geçti (ayrıntı: `docs/TESTING.md` §4) |
 
-Test türleri: birim, sözleşme, gerçek süreç entegrasyonu (real daemon),
-mock sunucu testleri (açıkça mock etiketli). Gerçek ajan testi yok.
+Test dağılımı: domain 10, config 7, logging 2, ipc 10, persistence 2,
+audio 6, stt 1, tts 4, adaptör birim 8 + gerçek 2, usakd birim 3 + entegrasyon 5,
+desktop 10 = **70**.
 
-## 4. Çalışma zamanı doğrulaması
+## 4. Performans özeti (debug, tek örneklem)
 
-- Ortam: KDE Plasma 6.8.4, Wayland (`wayland-1`), Qt 6.12.1, Kirigami 6.33.0.
-- Pencere: `caption: JARVIS`, `desktopFile: org.jarvis.desktop`,
-  `resourceClass: org.jarvis.desktop`.
-- Bağlantı akışı gerçek süreçlerle doğrulandı:
-  - Desktop daemon yokken başlatıldı → `Bağlantı yok`, "Daemon socket'i
-    bulunamadı; jarvisd çalışmıyor olabilir.", sürüm/PID/süre `-`.
-  - Aynı pencere açıkken `jarvisd` başlatıldı → 2 sn içinde `Bağlı`,
-    `jarvisd 0.1.0`, gerçek PID, çalışma süresi, socket yolu, son denetim.
-  - Daemon SIGTERM ile durduruldu → `disconnected` (log), socket silindi,
-    desktop yaşamaya devam etti.
-  - Daemon yeniden başlatıldı → tekrar `connected`.
-  - Desktop kapatıldı → daemon ayakta; bağımsız `health.get` başarılı;
-    ardından SIGTERM ile çıkış kodu 0 ve socket silinmiş.
-- Uygulama logunda QML hatası/uyarısı yok.
+- `usakd` RSS ~18,6 MiB (oturum DB'den yüklü, whisper kapalı); desktop
+  offscreen software RSS ~91,1 MiB (Wayland yeni UI RSS ölçülmedi; eski
+  baseline 212,7 MiB).
+- `session.create` 2,81 sn; metin turları 1,0–3,1 sn; `chat.send` ack 1 ms.
+- STT: whisper-server hazır 512 ms, transkripsiyon 407 ms (4,23 sn ses),
+  sesli turda stop→final 0,333/0,338 sn; varsayılan mikrofonda 0,628 sn.
+- TTS: tek cümle sentez 0,618 sn (3,42 sn ses); 3 cümlelik yanıtın tüm
+  oynatması ajan bitiminden ~16 sn sonra tamamlandı (cümle başına yeni
+  Piper süreci — bilinen darboğaz). whisper ~156 MiB RSS / 1605 MiB VRAM;
+  Piper ~228 MiB tepe RSS.
+- Ayrıntı: `docs/PERFORMANCE.md`.
 
-## 5. Performans (debug profil)
-
-| Metrik | Değer |
-|---|---|
-| Desktop RSS / VmHWM | 217.848 kB ≈ 212,7 MiB (stabil) |
-| Daemon RSS | 6.484 kB ≈ 6,3 MiB |
-| Toplam boşta RSS | ≈ 219 MiB (hedef ≤ 250 MB, karşılandı) |
-| Desktop idle CPU (15 sn ort.) | %0,067 (hedef ≤ %1, karşılandı) |
-| Daemon idle CPU (15 sn ort.) | %0,000 |
-| Başlangıç (süreç → `ui.ready`) | 163–287 ms gözlem; temiz son çalıştırma 163 ms (hedef ≤ 2 sn) |
-
-Ölçülmeyenler: ses/STT/TTS gecikmeleri, 8 saat soak, release profili.
-Ayrıntı: `docs/PERFORMANCE.md`.
-
-## 6. Kritik hatalar
-
-- Bilinen kritik hata veya veri kaybı açığı **yok** (PHASE 1 kapsamında).
-- Bilinen sınırlar: socket erişimi yalnızca dosya izinleriyle korunuyor
-  (`SO_PEERCRED` yok); yapılandırma dosyası yok; QML erişilebilirlik ekran
-  okuyucu testi yapılmadı; release performansı ölçülmedi.
-
-## 7. Eksik bağımlılıklar
+## 5. Eksik / kurulu olmayan bağımlılıklar
 
 | Eksik | Etki | Zamanlama |
 |---|---|---|
-| `claude` | Claude Code adaptörü test edilemez | PHASE 5 öncesi |
-| `gemini` | Gemini CLI adaptörü test edilemez | PHASE 5 öncesi |
+| `claude` | Claude adaptörü test edilemez | PHASE 5 öncesi |
+| `gemini` | Gemini adaptörü test edilemez | PHASE 5 öncesi |
 | `extra-cmake-modules` | KDE CMake paketlemesi yapılamaz | Paketleme (opsiyonel) |
 | `cargo-nextest` | Alternatif test çalıştırıcısı | Opsiyonel |
-| Lisans kararı | Hukuki netlik | Kullanıcı kararı |
+| PipeWire echo-cancel | Tam duplex yok; PTT-only | PHASE 4/10 değerlendirmesi |
+| Piper GPL / model CC BY-NC-SA | Ticari dağıtıma uygun değil | Alternatif TTS veya lisans kararı |
 
-## 8. PHASE 2 için kesin görev listesi
+Yeni Rust bağımlılıkları (`Cargo.lock` sabitli): `agent-client-protocol 5.10.0`
+(Apache-2.0), `rusqlite 0.32` bundled (MIT), `ureq 2` (MIT/Apache-2.0),
+`async-trait` (MIT/Apache-2.0). Kullanıcı alanına indirilenler: piper_tts
+1.9.2 + onnxruntime/numpy/pathvalidate (`~/.local/share/usak/tts-pydeps`),
+`tr_TR-dfki-medium.onnx` (~61 MB). Sistem paketi kurulmadı, sistem ayarı
+değiştirilmedi. Ayrıntı: `docs/DEPENDENCY_AUDIT.md`.
 
-1. `crates/jarvis-agent-api` oluştur: adaptör trait'i, normalize edilmiş ajan
-   olayları (delta, mesaj tamamlandı, araç başladı/bitti, izin isteği,
-   terminal olayı), `UnsupportedCapability`, yetenek keşfi sözleşmesi.
-2. Güncel ACP belirtimi + resmî ACP Rust SDK sürüm/lisans/API incelemesini
-   belgele (ADR). OpenCode ACP (`opencode acp`) JSON-RPC yöntemlerini gerçek
-   binary üzerinden doğrula; sürüm sabitle.
-3. `crates/jarvis-adapters-acp` ve `crates/jarvis-adapter-opencode` (veya
-   workspace uyumlu adaptör crate'leri) oluştur:
-   - `opencode` binary keşfi ve sürüm denetimi
-   - Child process spawn, stdin/stdout/stderr ayrımı, stdout'a log karışmaması
-   - JSON-RPC `initialize`, capability negotiation
-   - `session/new` (mutlak cwd), `session/prompt`, `session/update` dinleme
-   - Mesaj parçalarını delta'dan birleştirme; final snapshot'ı tekrar
-     göstermeme/okumama
-   - `session/cancel`, hata/çökme durumunda süreç temizliği, sınırlı backoff
-   - İzin isteklerini domain `PermissionRequest`/`PermissionDecision`'a çevirme
-4. `jarvis-persistence` (SQLite, migration, WAL değerlendirmesi) ekle; ajan
-   tanımları ve oturum kimliklerini kalıcı sakla (`SessionId` ↔
-   `AgentSessionId`, cwd, protokol, yetenekler, son durum).
-5. `jarvis-ipc` protokolüne ajan istekleri ve bounded olay akışı ekle;
-   sürüm uyumluluğu ve testleri güncelle.
-6. `jarvisd` servisine ajan oturum yöneticisi ve olay yayınını bağla;
-   bir ajan çökünce diğer oturumlar etkilenmesin.
-7. `jarvis-desktop`:
-   - Sohbet sayfası: gerçek oturum seçimi/oluşturma, mesaj gönderme, streaming
-     yanıt, araç olayları, izin onay/red kartı
-   - Ajanlar sayfası: OpenCode durumu, yetenekler (yalnızca keşfedilenler)
-   - QML yalnızca sunum; tüm mantık Rust köprüsünde
-8. Testler:
-   - Sözleşme: JSON-RPC mesaj dizileri, delta/final tekilleştirme
-   - Mock adaptör testleri (mock etiketiyle)
-   - Gerçek OpenCode süreciyle entegrasyon testleri (cwd, prompt, streaming,
-     cancel, izin, süreç ölümü)
-   - Kalıcılık/migration testleri
-9. `cargo fmt --check`, `cargo check --workspace`, `cargo test --workspace`,
-   `cargo clippy --workspace --all-targets -- -D warnings`; gerçek Wayland
-   arayüzünde gerçek OpenCode oturumuyla çalışma zamanı doğrulaması.
-10. `PROJECT_STATE.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `TESTING.md`,
-    `PERFORMANCE.md`, `QUALITY_STANDARD.md` güncelle; PHASE 2 raporunu üret.
+## 6. Kritik hatalar / bilinen riskler
 
-## 9. Önemli kararlar
+- Bilinen kritik veri kaybı veya çökme hatası yok (test kapsamında).
+- `ComboBox.placeholderText` gibi olmayan QML özellikleri kök nesneyi
+  düşürebilir; QML değişikliklerinde offscreen yükleme testi çalıştırılmalı.
+- Olay yayınında yavaş abone eski olayları atlar; otomatik lag-resync yoktur.
+- Piper her cümlede modeli yeniden yükler (gecikme + ~228 MiB tepe RSS).
+- SQLite dosyası ayrı `chmod 0600` yapılmaz; kullanıcı veri dizini (varsayılan
+  `~/.local/share/usak`) ve dosya kullanıcıya aittir.
+- `SO_PEERCRED` doğrulaması yok (tek kullanıcı varsayımı); politika motoru/
+  audit log yok.
 
-ADR'ler `docs/adr/` altındadır:
-`0001-modular-workspace-and-process-boundaries.md`,
-`0002-local-ipc-unix-socket-jsonl-v1.md`,
-`0003-cxx-qt-static-qml-module.md`,
-`0004-tokio-daemon-sync-desktop-probe.md`.
+## 7. Belgeler
+
+- `docs/PHASE2_3_REPORT.md` — PHASE 2+3 final raporu (kabul kriterleri,
+  kanıtlar, yapılmayanlar)
+- `docs/OPENCODE_INTEGRATION.md`, `docs/VOICE_ARCHITECTURE.md`,
+  `docs/PROTOCOLS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`,
+  `docs/PERFORMANCE.md`, `docs/SECURITY_MODEL.md`,
+  `docs/DEPENDENCY_AUDIT.md`, `docs/ROADMAP.md`
+- ADR: `0001`–`0008` (`docs/adr/`)
+
+## 8. Sonraki adım (öneri)
+
+1. Arayüzü gerçek Wayland oturumunda tıklama/klavye/PTT ile doğrula ve ekran
+   görüntüsü al; QML etkileşim hatalarını gider.
+2. Gerçek OpenCode izin diyaloğunu tetikleyen bir senaryo bul (ör. izin
+   politikası `ask` olan bir komut) ve uçtan uca test et.
+3. Ajan hâlâ üretirken barge-in ve "Dur, dosyayı değiştirme" senaryosunu test et.
+4. TTS gecikmesini azalt (kalıcı Piper süreci/streaming); lisans uyumlu Türkçe
+   ses modeli değerlendir.
+5. STT/TTS çalışma zamanı kurulumunu belgeleyen/idempotent bir kullanıcı alanı
+   kurulum betiği veya ilk çalıştırma denetimi ekle.
+6. Commit'leri anlamlı parçalara ayır (rename + cursor, ACP, ses, dokümantasyon).

@@ -10,11 +10,11 @@ asla UI'yi bloklamamalıdır. Qt ana iş parçacığına yabancı bir async runt
 yerleştirmek karmaşıklık ve yaşam döngüsü riski getirir.
 
 ## Karar
-- `jarvisd`: Tokio çok iş parçacıklı runtime; `tokio::select!` ile kapanma
+- `usakd`: Tokio çok iş parçacıklı runtime; `tokio::select!` ile kapanma
   sinyali/accept; bağlantı başına görev; bounded async çerçeveleme.
-- `jarvis-desktop`: Qt ana iş parçacığı yalnızca QML ve `DaemonBridge`'i
+- `usak-desktop`: Qt ana iş parçacığı yalnızca QML ve `DaemonBridge`'i
   yönetir. `start()` bir arka plan OS iş parçacığı başlatır; worker senkron
-  `jarvis-ipc::health_check` çağırır (800 ms timeout), sonucu
+  `usak-ipc::health_check` çağırır (800 ms timeout), sonucu
   `CxxQtThread::queue` ile Qt iş parçacığına kuyruklar. Yenileme/durdurma
   `Mutex + Condvar` ile yapılır; nesne yok edilince worker çıkar.
 

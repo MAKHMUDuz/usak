@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JARVIS PHASE 1 duman testi: gerçek jarvisd + gerçek native jarvis-desktop.
+# USAK PHASE 1 duman testi: gerçek usakd + gerçek native usak-desktop.
 # Yalnızca bu oturumda başlattığı süreçleri yönetir; mevcut bir daemon varsa
 # çalışmayı reddeder. Wayland/X11 oturumu yoksa UI adımını atlar.
 
@@ -9,20 +9,20 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 : "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR tanımlı olmalı}"
-SOCKET="${JARVIS_SOCKET:-$XDG_RUNTIME_DIR/jarvis/jarvisd.sock}"
+SOCKET="${USAK_SOCKET:-$XDG_RUNTIME_DIR/usak/usakd.sock}"
 
 if [ -e "$SOCKET" ]; then
-    echo "HATA: $SOCKET zaten var; çalışan bir jarvisd olabilir. Duman testi çalıştırılmadı." >&2
+    echo "HATA: $SOCKET zaten var; çalışan bir usakd olabilir. Duman testi çalıştırılmadı." >&2
     exit 1
 fi
-if pgrep -x jarvisd >/dev/null 2>&1; then
-    echo "HATA: çalışan bir jarvisd süreci var. Duman testi çalıştırılmadı." >&2
+if pgrep -x usakd >/dev/null 2>&1; then
+    echo "HATA: çalışan bir usakd süreci var. Duman testi çalıştırılmadı." >&2
     exit 1
 fi
 
-cargo build -p jarvisd -p jarvis-desktop >/dev/null
+cargo build -p usakd -p usak-desktop >/dev/null
 
-RUNDIR="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-smoke.XXXXXX")"
+RUNDIR="$(mktemp -d "${TMPDIR:-/tmp}/usak-smoke.XXXXXX")"
 DAEMON_PID=""
 DESKTOP_PID=""
 
@@ -40,13 +40,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-./target/debug/jarvisd >"$RUNDIR/daemon.log" 2>&1 &
+./target/debug/usakd >"$RUNDIR/daemon.log" 2>&1 &
 DAEMON_PID=$!
 
 for _ in $(seq 1 100); do
     [ -S "$SOCKET" ] && break
     if ! kill -0 "$DAEMON_PID" 2>/dev/null; then
-        echo "HATA: jarvisd başlatılamadı:" >&2
+        echo "HATA: usakd başlatılamadı:" >&2
         cat "$RUNDIR/daemon.log" >&2
         exit 1
     fi
@@ -73,7 +73,7 @@ assert r["version"] == 1, r
 assert r["request_id"] == "req_smoke", r
 assert r["status"] == "success", r
 h = r["payload"]["health"]
-assert h["status"] == "ok" and h["service"] == "jarvisd", h
+assert h["status"] == "ok" and h["service"] == "usakd", h
 print(h["version"], h["pid"], h["uptime_ms"])
 PY
 }
@@ -82,12 +82,12 @@ echo "PASS: health.get -> $(probe_health)"
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
     echo "NOT VERIFIED: grafik oturum yok; native UI adımı atlandı."
 else
-    JARVIS_LOG=info ./target/debug/jarvis-desktop >"$RUNDIR/desktop.log" 2>&1 &
+    USAK_LOG=info ./target/debug/usak-desktop >"$RUNDIR/desktop.log" 2>&1 &
     DESKTOP_PID=$!
     for _ in $(seq 1 500); do
         grep -q 'ui.ready' "$RUNDIR/desktop.log" 2>/dev/null && break
         if ! kill -0 "$DESKTOP_PID" 2>/dev/null; then
-            echo "HATA: jarvis-desktop erken sonlandı:" >&2
+            echo "HATA: usak-desktop erken sonlandı:" >&2
             cat "$RUNDIR/desktop.log" >&2
             exit 1
         fi

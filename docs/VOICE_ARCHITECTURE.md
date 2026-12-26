@@ -1,0 +1,269 @@
+# USAK — Yerel Ses Mimarisi (PHASE 3)
+
+**Tarih:** 2026-12-26
+**Kapsam:** `usak-audio`, `usak-stt`, `usak-tts`, `usakd::voice`,
+`daemon.rs` ses olayları ve `ConversationPage.qml` ses arayüzü. Kararlar:
+ADR 0007, ADR 0008.
+
+## 1. Bileşenler
+
+```
+Kullanıcı PTT (basılı tut)
+   │ voice.listen.start / stop / cancel
+   ▼
+usakd::voice
+   ├─ PwCapture (pw-record 16 kHz mono s16le, stdout pipe)
+   │     ├─ sınırlı Vec<i16> (en fazla 60 sn) + EnergyVad
+   │     ├─ kısmi STT (≥0.6 sn, konuşma görüldüyse, ~1.2 sn arayla)
+   │     └─ nihai WAV (pcm16_to_wav) → SttProvider
+   ├─ WhisperServerStt ── HTTP multipart /inference ── whisper-server (Vulkan, :serbest yerel port)
+   ├─ TranscriptFinal → submit_chat (aynı OpenCode oturumu)
+   ├─ AgentDelta → SpeechFilter → cümle kuyruğu (kapasite 64) → TTS işçisi
+   │     └─ PiperTts (python3 -m piper_tts --output-raw) → PwPlayback (pw-play, model örnekleme hızı)
+   └─ voice.audio.stop → generation++ / watch → sentez+oynatma kesilir (ajan iptal edilmez)
+```
+
+Ses çalışma zamanı daemon'dadır; QML yalnızca `Speak`/`Stop`/durum gösterir.
+Ham ses ne diske ne SQLite'a yazılır; yalnızca transkript ve mesajlar
+kalıcıdır.
+
+## 2. Cihazlar ve seçim
+
+- `wpctl status` ayrıştırıcısı (`usak-audio/src/devices.rs`) yalnızca `Audio`
+  bölümündeki `Sinks:`/`Sources:` girdilerini alır; `Audio` dışındaki (Video)
+  bölüm tamamen atlanır (webcam yanlışlıkla ses kaynağı sayılmaz).
+- `audio.devices` keşfedilen kaynak/çıkışları, `audio.set_devices { source,
+  sink }` daemon belleğindeki seçimi değiştirir. Boş/null sistem varsayılanı
+  demektir; **sistem varsayılanı değiştirilmez**.
+- `pw-record --target <id|ad>` ve `pw-play --target <id|ad>` kullanılır.
+- Testte geçici bir `pw-loopback` sanal kaynak/çıkış çifti yalnızca test
+  süresince oluşturulup kapatıldı; kalıcı PipeWire ayarı yapılmadı.
+
+Cihaz kopması: `pw-record` stdout'u kapanır veya okuma hatası verirse yakalama
+görevi `TranscriptFailed` + `VoiceStateChanged error` yayınlar ve tamponu
+bırakır. Yeni PTT tekrar dener.
+
+## 3. Yakalama, VAD ve tampon
+
+- `PwCapture::start(target)` `pw-record --rate 16000 --channels 1 --format s16
+  --raw -` başlatır. stdout baytları little-endian i16 örneklerine çevrilir;
+  tek bayt taşması `pending_byte` ile taşınır.
+- `MAX_CAPTURE_SECONDS = 60`; tampon kapasitesi buna göre sınırlıdır; sınır
+  aşılırsa yeni örnekler alınmaz (`pcm_capped`), bellek büyümez.
+- `EnergyVad` (eşik RMS) konuşma görüldüğünde `saw_speech()` döndürür; kısmi
+  STT yalnızca konuşma görüldükten sonra ve en az 0,6 sn kayıt biriktiğinde
+  başlatılır. Kısmi çıkarım devam ederken yenisini başlatmamak için tek uçuş
+  (`partial_handle`) kullanılır; tamamlanınca `TranscriptPartial` yayınlanır.
+- PTT bırakılınca `voice.listen.stop` `StopFinalize` sinyali gönderir; yakalama
+  döngüsü biter, `pw-record` SIGINT ile kapatılır, bekleyen kısmi çıkarım en
+  fazla 5 sn beklenir. Kayıt < 0,25 sn ise "Kayıt çok kısa" hatası verilir.
+- `voice.listen.cancel` yalnızca etkin kayıt varken çalışır; `Cancel` sinyali
+  kaydı transkripsiyona göndermeden bırakır ve durumu `idle` yapar. Etkin
+  kayıt yokken `{ ok: false, message: "Etkin kayıt yok." }` döner.
+- PTT basılı tutulurken gönderim yoktur; yalnızca **nihai** transkript
+  otomatik olarak `submit_chat`'e gider. Kısmi metin yalnızca arayüzde
+  gösterilir.
+
+## 4. STT sağlayıcısı
+
+`usak-stt::SttProvider`:
+
+```rust
+async fn initialize(&self) -> Result<(), SttError>;
+async fn transcribe(&self, wav_bytes: &[u8]) -> Result<TranscriptResult, SttError>;
+async fn health_check(&self) -> bool;
+async fn unload(&self) -> Result<(), SttError>;
+```
+
+`WhisperServerStt`:
+
+- Çalışma zamanı keşfi sırası: `USAK_WHISPER_SERVER` / `USAK_WHISPER_MODEL`
+  ortam değişkenleri; yoksa Dikte kullanıcı kurulumu:
+  - `/home/mahmud/.local/share/dikte/bin/whisper/v1.9.3/whisper-bin-ubuntu-vulkan-x64/whisper-server`
+  - `/home/mahmud/.local/share/dikte/models/whisper/ggml-large-v3-q5_0.bin` (≈1,08 GB)
+- İlk transkripsiyonda `127.0.0.1` üzerinde serbest bir port seçilir, süreç
+  `--model ... --host 127.0.0.1 --port <p> -l tr -t 4` ile başlatılır; TCP
+  hazır olana kadar beklenir. Başlatma `ensure_started` ile serileştirilir.
+- İstek: `POST /inference`, `multipart/form-data`: `file` (audio.wav),
+  `response_format=json`, `language=tr`, `temperature=0.0`; engellemeyen iş
+  `spawn_blocking` içinde `ureq 2` ile yapılır. Yanıt `{ "text": "..." }`.
+- `health_check` `/` veya TCP denemesiyle sunucunun yaşadığını kontrol eder;
+  `unload` süreci sonlandırır (daemon kapanışında çağrılır). Süreç çökerse
+  sonraki çağrı yeniden başlatmayı dener.
+- Kullanıcı alanı dışındaki makinede bu dosyalar yoksa `SttRuntime` keşfi
+  hata verir; daemon `voice.listen.start` için `unavailable` döner ve UI
+  açıkça "STT çalışma zamanı bulunamadı" gösterir. Otomatik indirici yoktur.
+
+## 5. TTS sağlayıcısı ve metin filtresi
+
+`usak-tts::TtsProvider`:
+
+```rust
+fn name(&self) -> &'static str;
+fn sample_rate(&self) -> u32;
+async fn synthesize(&self, text: &str) -> Result<SynthesizedAudio, TtsError>;
+async fn unload(&self) -> Result<(), TtsError>;
+fn supports_streaming(&self) -> bool; // PiperTts: false (cümle bazlı dış akış)
+```
+
+- `SpeechFilter` (`usak-tts/src/text.rs`): üçlü ters tırnak kod bloklarını
+  çıkarır, satır içi markdown işaretlerini temizler (kalın/italik, başlık,
+  liste, bağlantı), cümle sonlarını (`.` `!` `?` `…` `:` `;` ve satır sonu)
+  sınır kabul eder; çok kısa parçaları birleştirir; aynı cümleyi tekrar
+  kuyruğa koymaz. Görünen mesaj metni değiştirilmez.
+- `PiperTts`: `python3 -m piper_tts --model <onnx> --output-raw` süreci; metin
+  stdin'e yazılıp kapatılır, stdout ham s16le PCM (model JSON'undaki
+  `audio.sample_rate`, ör. 22050) okunur, 32 MiB üst sınır ve 90 sn timeout
+  vardır. Dosya yolları: `USAK_PIPER_PYTHON`,
+  `USAK_PIPER_PYTHONPATH` (varsayılan `~/.local/share/usak/tts-pydeps`),
+  `USAK_PIPER_MODEL` (varsayılan
+  `~/.local/share/usak/models/tts/piper/tr_TR-dfki-medium.onnx`).
+- Lisans: `piper1-gpl` GPL-3.0-or-later; `tr_TR-dfki-medium` CC BY-NC-SA 4.0
+  (ticari kullanım uygun değil). Ayrıntı ve sonuçları ADR 0008.
+- TTS kuyruğu: `tokio::sync::mpsc::channel(64)`. Kuyruk dolarsa yeni cümle
+  düşürülür ve `PlaybackStateChanged failed` yayınlanır; bellek sınırsız
+  büyümez.
+- Ajan yanıtları metin veya sesli kaynaklı fark etmeksizin seslendirilir.
+  Konuşma istenmiyorsa `Sesi Durdur` ile kesilir; bu sürümde "sessiz yanıt"
+  ayarı yoktur.
+
+## 6. Oynatma, nesil ve barge-in
+
+- `DaemonState` alanları: `playback_generation: AtomicU64`, `stop_tx:
+  watch::Sender<u64>`, TTS işçisi `stop_rx: watch::Receiver<u64>`, ses durumu
+  `VoiceRuntime`.
+- Her `TtsJob` oluşturulurken `generation = playback_generation.load()` alır.
+  `stop_audio()` sayacı artırır ve watch kanalına yeni değeri yazar.
+- TTS işçisi:
+  - kuyruktan iş alınca generation güncel değilse atlar;
+  - sentez sırasında watch değişimini `tokio::select!` ile izler; değişince
+    alt süreci (kill_on_drop) bırakır, `PlaybackStateChanged interrupted`
+    yayınlar, ses durumu `interrupted` olur;
+  - oynatma sırasında PCM 8192 baytlık parçalarla `pw-play` stdin'ine yazılır;
+    watch değişimi `PwPlayback::cancel()` (stdin kapat + kill + wait) çağırır;
+  - `playback.finish()` beklerken de watch izlenir; kesilirse alt süreç
+    düşürülerek öldürülür.
+  - Cümle tamamlanınca `PlaybackStateChanged completed` yayınlanır; kuyruk
+    boşsa ses durumu `idle` olur.
+- `voice.audio.stop`, `voice.listen.start` (yeni PTT başlarken) ve yeni
+  `chat.send` eski seslendirme neslini geçersiz kılar. **Hiçbiri
+  `session/cancel` çağırmaz**; ajan yanıtı üretmeye devam eder. Ajanı
+  durdurmak için ayrı `chat.cancel` (UI "Ajanı Durdur") gerekir.
+- Gerçek testte `voice.audio.stop` ack'i 0,16 ms'de döndü, `interrupted` olayı
+  aynı milisaniyede yayınlandı; ajan tamamlanma olayı `stop_reason:
+  "end_turn"` ile geldi (iptal edilmedi).
+
+## 7. Durum makinesi
+
+| Tel durumu | Arayüz etiketi | Anlamı |
+|---|---|---|
+| `idle` | Hazır | Kayıt/oynatma yok |
+| `listening` | Dinliyor | `pw-record` açık, PTT basılı |
+| `transcribing` | Yazıya Dökülüyor | Kayıt bitti, nihai STT sürüyor |
+| `sending` | Gönderiliyor | Transkript `submit_chat`'e veriliyor |
+| `agent_thinking` | Ajan Düşünüyor | Sesli tur için prompt gönderildi |
+| `agent_speaking` | Ajan Konuşuyor | TTS kuyruğu işleniyor/oynatılıyor |
+| `interrupted` | Kesildi | Ses nesli geçersiz kılındı |
+| `error` | Hata | STT/TTS/mikrofon/oturum hatası; ayrıntı `detail` |
+
+Oynatma durumları: `idle`, `preparing`, `playing`, `completed`,
+`interrupted`, `failed`. Olaylar `VoiceStateChanged` /
+`PlaybackStateChanged` / `TranscriptPartial` / `TranscriptFinal` /
+`TranscriptFailed` olarak `ServerEvent.payload` içinde akar (global olay
+sırası, `conversation_id`/`session_id` bağlamı ile).
+
+Arayüzde PTT (yenilenen sade Sohbet sayfası):
+- Ortada büyük dairesel mikrofon düğmesi: `onPressed → voice.listen.start`,
+  `onReleased / onCanceled → voice.listen.stop`. Basılı tut → Türkçe konuş →
+  bırak; bırakınca nihai transkript otomatik gönderilir.
+- `listening`: mikrofon çevresinde genişleyip sönümlenen 3 halka ve altında
+  7 çubuklu ses dalgası animasyonu, durum yazısı "Dinliyorum…".
+- `agent_speaking` / oynatma: çevrede dönen 12 altın/mor kıvılcım, nabız gibi
+  atan parlama halkası ve "Ajan konuşuyor…" durum yazısı.
+- `transcribing` / `sending` / `agent_thinking` durumları yazıyla bildirilir.
+- PTT yalnızca bağlı, etkin konuşma `needs_resume` değil, ajan `busy` değil
+  ve ses durumu uygunken etkindir. Ajan yanıtlıyorken önce "Ajanı Durdur"
+  gerekir (aynı anda hem üretim hem yeni kayıt gönderimi ikinci turu
+  çakıştırırdı).
+- "Kaydı İptal Et" yalnızca `listening` sırasında etkindir.
+- "Sesi Durdur" yalnızca `preparing`/`playing`/`agent_speaking` sırasında
+  etkindir.
+- "Ajanı Durdur" `chat.cancel` gönderir; "Sesi Durdur" yalnızca
+  `voice.audio.stop` gönderir.
+- "Klavyeyle Yaz" isteğe bağlı metin girişini açar; "Oturumu Sürdür" yalnızca
+  `needs_resume` durumunda görünür.
+- Kısa yanlışlıkla tıklama (`< 0,25 sn`) kırmızı hata ekranı bırakmaz; kayıt
+  iptal edilip sessizce `idle` durumuna dönülür.
+
+### Düzeltilen ses/arayüz hataları (2026-12-26)
+- **PTT basılı tutma:** Dinleme olayı gelince `pttEnabled` içindeki
+  `voiceState !== "listening"` koşulu düğmeyi devre dışı bırakıyordu; Qt Quick
+  Controls basılı düğme devre dışı kalınca `canceled` yayınca `onCanceled`
+  `voice_listen_stop` çağırıyor ve kayıt milisaniyeler içinde bitiyordu.
+  Düzeltme: düğme `listening` sırasında etkin kalır; `pttHeld` yalnızca
+  basılı tutma boyunca başlatmayı/durdurmayı yönetir.
+- **TTS ilk cümle atlama:** İşçi, iş kuyruğa girmeden önce artan nesli
+  (ör. `submit_chat` başındaki `stop_audio`) `stop_rx.changed()` ile hemen
+  tüketiyor ve `job.generation == borrow()` olduğu için işi `continue` ile
+  düşürüyordu. Sonuç: tek cümlelik yanıt tamamen sessiz, çok cümleli yanıtta
+  ilk cümle eksik ve `voiceState=agent_speaking/preparing` takılı kalıyordu.
+  Düzeltme: iş başında `generation_is_current` (`borrow_and_update`) eski
+  değişikliği görüldü işaretler; sonraki `changed()` yalnızca yeni durdurmayı
+  yakalar. Birim regresyon testi + izole E2E (`"tamam"` → `preparing, playing,
+  completed, idle`) ile doğrulandı.
+- **Doğallık analizi:** `tts_worker` tek işçiyle sırayla sentez→oynat yaptığı
+  için her cümle arasında ~0,6 sn sentez boşluğu oluşur; her cümle yeni
+  Python/Piper süreci başlatır (prozodi sürekliliği yok); `tr_TR-dfki-medium`
+  orta kalite, robotik bir sestir; `SpeechFilter` noktalama/emoji temizliği
+  doğal tonlamayı azaltabilir. İyileştirme yönü: sentez ile oynatmayı
+  örtüşen (prefetch) iki aşamalı işçi ve daha doğal Türkçe ses modeli.
+
+### Sesli acil durdurma (safeword)
+Nihai transkript, noktalama/boşluk farkı gözetilmeksizin tam ifade olarak
+şunlardan biriyse ajan ve ses anında durdurulur: `dur`, `dur dur`,
+`dur dur dur`, `durdur`, `iptal`, `iptal et`, `stop`, `stop stop`, `kes`,
+`sus`, `sessiz ol`. Kontrol LLM'e gitmeden daemon içinde deterministik
+yapılır (`normalize_phrase` / `safeword_phrase`, `voice.rs`); bu ifade
+`chat.send` edilmez. Aktif tur varsa `session/cancel` gönderilir, ses
+nesli geçersiz kılınır, `TranscriptFinal` ve
+`VoiceStateChanged(interrupted, "Acil durdurma...")` yayınlanır. Normal
+cümle içinde geçen "lütfen dur" gibi ifadeler tetiklemez (tam ifade
+eşleşmesi).
+
+## 8. Bilinen sınırlar ve yapılmayanlar
+
+- **Echo cancellation yok:** `wpctl status` çıktısında filtre yok; hoparlör
+  sesi mikrofonla geri beslenebilir. Bu nedenle tam duplex/wake-word yoktur;
+  ajan konuşurken PTT kapalıdır. Sistem/PipeWire ayarı değiştirilmedi.
+- **Yeni sade arayüz (Milestone 1):** Gerçek Wayland penceresinde Sohbet
+  sayfası varsayılan açılır; oturum otomatik sürdürülür/oluşturulur. QML
+  `voice_listen_start` çağrısıyla `listening` durumuna geçildi; ekran
+  görüntüsünde dalga halkaları/çubukları, "Dinliyorum…" yazısı ve gerçek
+  kısmi transkript ("Sesim") görüldü. Ajan konuşurken kıvılcım animasyonu
+  kodda mevcut; bu animasyonun gerçek yanıt sırasında ekran görüntüsü
+  alınmadı. Fiziksel fareyle basılı tutma ve kullanıcının kendi sesiyle
+  komut verme testi bu oturumda otomatik olarak yapılmadı.
+- **Düzeltilen QML hatası:** cxx-qt QML'e özellikleri `snake_case`
+  (`agent_json`, `active_conversation_id`, `create_session`...) açar; eski
+  QML `camelCase` okuduğu için tüm düğmeler sessizce devre dışı görünüyordu
+  (kullanıcı hatası değil). QML adları düzeltildi. Oturum yoksa açılışta
+  otomatik oluşturulur/sürdürülür (`WorkspaceBridge::auto_prepare_session`).
+- **Fiziksel mikrofonla kullanıcı konuşması testi:** Oturumda varsayılan
+  mikrofon 1,8 sn PTT ile açıldı; ortamda duyulan bir konuşma parçası
+  "Buraya bizim de zor bir oyunu getirdik." olarak gerçek STT'den geçti ve
+  0,628 sn'de nihai transkript döndü. Bu, gerçek mikrofon + STT hattını
+  kanıtlar; ancak kontrollü bir "kullanıcının komut cümlesi" testi değildir
+  ve otomatik olarak ajana gönderildiği için test sonunda iptal edildi.
+- **Kontrollü Türkçe sesli konuşma testi:** Geçici sanal PipeWire loopback
+  üzerinden Piper ile üretilmiş "Merhaba, ben USAK. Yerel ses sistemim
+  çalışıyor." WAV'ı enjekte edildi; STT "Merhaba ben Usak. Yerel ses sistemi
+  çalışıyor." döndürdü; aynı OpenCode oturumunda iki sesli tur tamamlandı,
+  TTS yanıtları `pw-play` ile oynatıldı. Bu, gerçek `pw-record` → VAD →
+  whisper → ACP → Piper → `pw-play` hattıdır; fiziksel ağızdan konuşma
+  değildir.
+- Barge-in testi: ajan üretimi tamamlandıktan sonra ilk cümle oynarken
+  `voice.audio.stop` gönderildi; oynatma kesildi, ajan `end_turn` ile
+  tamamlandı. Ajan hâlâ üretirken kesme senaryosu ayrıca test edilmedi.
+- Kısmi transkript için ayrı VAD modeli yoktur; enerji eşiği kullanılır.
+- Piper süreci her cümlede yeniden başlar; ilk ses gecikmesi cümle başına
+  ~0,6 sn sentez + model yükleme + oynatma süresidir.

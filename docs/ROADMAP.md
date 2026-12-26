@@ -1,116 +1,93 @@
-# JARVIS — Yol Haritası
+# USAK — Yol Haritası
 
 **Son güncelleme:** 2026-12-26
-İşaretler: `[x]` tamamlandı ve kanıtlandı · `[ ]` yapılmadı.
+İşaretler: `[x]` tamamlandı ve kanıtlandı · `[ ]` yapılmadı / doğrulanmadı.
+Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 
 ## PHASE 0 — Environment Audit `[x]`
 
-- [x] Salt okunur ortam denetimi (OS, KDE, Wayland, Rust, Qt/Kirigami,
-      PipeWire, ajan CLI'ları, GPU, RAM, disk)
-- [x] `docs/ENVIRONMENT_AUDIT.md`, `docs/DEPENDENCY_AUDIT.md`
-- [x] Mimari/ADR kayıtları
-- [x] Eksik bağımlılıkların raporlanması (`claude`, `gemini`,
-      `extra-cmake-modules`, `cargo-nextest`)
+- [x] Salt okunur ortam denetimi (`docs/ENVIRONMENT_AUDIT.md`)
+- [x] Mimari/ADR kayıtları, eksik bağımlılıkların raporlanması
 
 ## PHASE 1 — Project Foundation `[x]`
 
-- [x] Cargo workspace (`apps/jarvisd`, `apps/jarvis-desktop`,
-      `crates/jarvis-domain`, `jarvis-config`, `jarvis-logging`, `jarvis-ipc`)
-- [x] `Cargo.lock` üretildi ve sabitlendi
-- [x] Domain modeli: newtype kimlikler, ajan yeteneği/durumu, mesaj/araç/
-      terminal olayları, izin tipleri, ses/transkript, konuşma durum makinesi
-- [x] Configuration crate: XDG yolları, socket override, yol doğrulama
-- [x] Logging crate: `tracing` + `JARVIS_LOG`
-- [x] IPC crate: protokol v1, bounded JSON Lines, senkron istemci, Tokio
-      çerçeveleme
-- [x] `jarvisd`: güvenli socket yaşam döngüsü, `health.get`, sınırlı eşzamanlı
-      bağlantı, SIGINT/SIGTERM ile temiz kapanış
-- [x] `jarvis-desktop`: Qt 6 + QML + Kirigami; CXX-Qt 0.10 köprüsü
-- [x] QML–Rust köprüsü: `DaemonBridge`, arka plan iş parçacığı, `CxxQtThread`
-- [x] Navigasyon: Genel Bakış, Sohbet, Ajanlar, Ayarlar
-- [x] Gerçek daemon bağlantı durumu (bağlı / bağlantı yok / bağlanıyor / hata)
-- [x] Gerçek süreç entegrasyon testleri + birim/sözleşme testleri
-- [x] Wayland'da gerçek pencere doğrulaması (ekran görüntüsü + KWin + log)
-- [x] Performans baseline ölçümü
-- [x] `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-      `cargo test --workspace` başarılı
-- [ ] Lisans seçimi (kullanıcı kararı bekliyor; `publish = false`)
-- [ ] İsteğe bağlı: CMake/ECM paketleme (ECM kurulu değil)
+- [x] Cargo workspace, domain/config/logging/ipc crate'leri, `usakd` + `usak-desktop`
+- [x] Güvenli UDS yaşam döngüsü, health.get, bounded IPC, CXX-Qt köprüsü
+- [x] Wayland gerçek pencere doğrulaması, cursor workaround (ADR 0005)
+- [ ] Lisans seçimi (kullanıcı kararı; `publish = false`)
 
-## PHASE 2 — Agent Protocol Core `[ ]` (sıradaki faz)
+## PHASE 2 — Agent Protocol Core `[x]`
 
-- [ ] `jarvis-agent-api` crate: ortak adaptör sözleşmesi
-      (`connect`, `initialize`, `get_capabilities`, `create_session`,
-      `load_session`, `resume_session`, `send_message`, `subscribe_events`,
-      `interrupt`, `cancel`, `close`, `health_check`) ve
-      `UnsupportedCapability` sonucu
-- [ ] Güncel ACP sürümü ve resmî ACP Rust SDK'sının lisans/API incelemesi
-- [ ] OpenCode ACP başlatma (`opencode acp`), binary/sürüm keşfi
-- [ ] Child process yönetimi: STDIN/STDOUT JSON-RPC, STDERR log, süreç
-      supervisor'ı, çökme/hata temizliği, yeniden bağlanma sınırı
-- [ ] `initialize` + capability negotiation; yetenekleri runtime'dan okuma
-- [ ] `session/new` (mutlak cwd), `session/prompt`, `session/update` akışı,
-      delta/final birleştirme (çift gösterim/çift TTS yok), `session/cancel`
-- [ ] İzin isteklerinin daemon → UI akışı ve yanıtı
-- [ ] Oturum kimliği kalıcılığı (SQLite, migration; `jarvis-persistence`)
-- [ ] Daemon IPC'sini ajan istekleri/olayları için genişletme (protokol
-      sürümlemesi ve bounded event yayını)
-- [ ] Sohbet/Ajan sayfalarının gerçek ajan durumu, gönderim ve streaming ile
-      bağlanması (QML'de iş mantığı yok)
-- [ ] Mock ve gerçek OpenCode süreç testleri (ayrı etiketli)
-- [ ] `cargo fmt/check/test/clippy` + gerçek UI çalışma zamanı doğrulaması
+- [x] `usak-agent-api`: adaptör/bağlantı/olay/izin sözleşmeleri, `UnsupportedCapability`
+      (`load_session` ayrı metot değil; `resume_session` + dürüst `session_load` bayrağı)
+- [x] Güncel ACP sürümü ve resmî Rust SDK incelemesi (ACP v1, `agent-client-protocol 5.10.0`, Apache-2.0; ADR 0006)
+- [x] OpenCode keşfi (`opencode v2.6.7`), auth durumu, `opencode acp`
+- [x] Alt süreç yönetimi: stdin/stdout ACP, stderr debug log, çökme/bağlantı durumu, sınırlı yeniden bağlanma
+- [x] initialize + yetenek müzakeresi; gerçek yeteneklerin raporlanması
+- [x] `session/new` (mutlak cwd), `session/prompt`, streaming `session/update`, delta/final tekilleştirme, `session/cancel`, `session/close`, `session/resume`
+- [x] İzin isteklerinin daemon → UI akışı ve yanıtı; 300 sn timeout = red
+      (gerçek OpenCode izin diyaloğu tetiklenemedi; uçtan uca UI testi açık)
+- [x] SQLite kalıcılık (`usak-persistence`, WAL, migration v1, oturum/konuşma/mesaj)
+- [x] IPC protokol v1 genişletme: ajan/oturum/sohbet/izin/ses + `events.subscribe` olay akışı (256 KiB sınır)
+- [x] Sohbet/Ajan sayfaları gerçek durum, streaming, araç paneli, izin kartı, oturum yönetimiyle bağlandı
+      (offscreen yükleme + köprü bağlantısı doğrulandı; Wayland manuel etkileşim doğrulanmadı)
+- [x] Mock ve gerçek OpenCode testleri (`real_opencode` 2 test + canlı daemon E2E)
+- [x] `cargo fmt/check/test/clippy`; gerçek daemon E2E. Wayland'da tıklamalı UI doğrulaması `[ ]`
 
-## PHASE 3 — Native Voice Core `[ ]`
+## PHASE 3 — Native Voice Core `[x]`
 
-- [ ] PipeWire audio backend, cihaz keşfi, PCM capture/playback
-- [ ] VAD, bounded ring buffer, cihaz kopma toparlanması
-- [ ] STT provider katmanı + ilk Türkçe model (lisans/checksum doğrulamalı)
-- [ ] TTS provider katmanı + ilk Türkçe model, streaming, kesme
-- [ ] Echo-cancel değerlendirmesi (mevcut PipeWire durumu ölçülerek)
-- [ ] Gerçek Türkçe transkript ve yerel okuma testleri
+- [x] PipeWire ses backend (`pw-record`/`pw-play`), cihaz keşfi (`wpctl status`, video kaynakları hariç), PCM capture/playback
+- [x] VAD (`EnergyVad`), 60 sn sınırlı tampon, cihaz kopma hata yolu
+- [x] STT sağlayıcı katmanı + gerçek Türkçe model (`WhisperServerStt` + Dikte whisper.cpp Vulkan `ggml-large-v3-q5_0`, 1,08 GB, kullanıcı alanı)
+- [x] TTS sağlayıcı katmanı + gerçek Türkçe model (`PiperTts` + `tr_TR-dfki-medium`), cümle filtresi/kuyruğu, generation ile kesme; lisans sınırı ADR 0008
+- [x] Echo-cancel değerlendirmesi: bu makinede PipeWire filtresi **yok**; PTT-only, tam duplex yok
+- [x] Gerçek Türkçe transkript ve yerel okuma testleri (enjekte WAV + varsayılan mikrofon ortam konuşması)
+- [ ] Fiziksel mikrofonla kontrollü kullanıcı komutu testi (ajan konuşamaz; enjekte WAV kullanıldı)
 
-## PHASE 4 — Real Voice Agent Conversation `[ ]`
+## PHASE 4 — Real Voice Agent Conversation `[~]` (kısmen PHASE 2+3 ile teslim edildi)
 
-- [ ] STT → aynı OpenCode oturumu → streaming yanıt → UI + TTS
-- [ ] Cümle bazlı streaming TTS, playback generation ID, eski kuyruk iptali
-- [ ] Barge-in ve konuşma durum makinesi entegrasyonu
+- [x] STT → aynı OpenCode oturumu → streaming yanıt → UI olayları + TTS (iki sesli tur aynı oturumda)
+- [x] Cümle bazlı streaming TTS, playback generation ID, eski kuyruk iptali
+- [x] Barge-in: `voice.audio.stop` sesi keser, `chat.cancel`'dan ayrıdır; PTT durum etiketleri
+- [x] Deterministik sesli safeword (`dur dur dur`, `iptal et`, `stop`...): ajana göndermeden turu/sesi durdurur
+- [x] Sade büyük mikrofon arayüzü (halka/dalga animasyonu, konuşurken kıvılcımlar), otomatik oturum hazırlama, QML snake_case düzeltmesi
+- [x] PTT basılı tutma düzeltmesi (`listening` sırasında düğme etkin, `pttHeld` guard'ı)
+- [x] TTS ilk cümle atlama yarışı düzeltmesi (`generation_is_current`, regresyon testi + `"tamam"` E2E)
 - [ ] "Dur, dosyayı değiştirme" kesme senaryosu
+- [ ] Ajan hâlâ üretirken barge-in testi
+- [ ] Wayland arayüzünde gerçek fareyle basılı tutup bırakma ve ajan konuşurken kıvılcım görselinin manuel doğrulanması
+- [ ] TTS doğallığı: sentez/oynatma prefetch hattı (cümle arası boşluğu kaldır) + daha doğal Türkçe ses modeli araştırması
+- [ ] Yüzen orb/widget (KDE Wayland fizibilitesi + Plasma applet/katman seçimi)
 
 ## PHASE 5 — Multi-Agent Support `[ ]`
 
-- [ ] Codex App Server adaptörü
-- [ ] Claude Code adaptörü (CLI stream-json / Agent SDK incelemesi)
-- [ ] Gemini CLI adaptörü
-- [ ] Diğer ACP ajanları
-- [ ] Generic PTY adaptörü (sınırlı yetenekler dürüstçe gösterilir)
-- [ ] Adaptör izolasyonu: bir ajanın hatası diğer oturumları etkilemez
+- [ ] Codex App Server adaptörü; Claude Code; Gemini CLI; diğer ACP ajanları; generic PTY
+- [ ] Adaptör izolasyonu testleri (her ajan ayrı süreç/oturum)
 
 ## PHASE 6 — Live Terminal `[ ]`
 
-- [ ] ACP terminal olayları ve generic PTY
-- [ ] ANSI renk/escape, scroll, resize, input/output, exit code
+- [ ] ACP terminal olayları / generic PTY, ANSI, scroll, resize, girdi/çıktı, çıkış kodu
 - [ ] Terminal çıktısını TTS'den ayrı tutma
 
-## PHASE 7 — Session and Memory `[ ]`
+## PHASE 7 — Session and Memory `[~]`
 
-- [ ] SQLite WAL, migration'lar
-- [ ] Conversation ve Agent Session ayrı entity'ler
-- [ ] Session resume/load desteği ve desteklenmiyorsa dürüst bildirim
+- [x] SQLite WAL, migration v1, ayrı conversation/agent session entity'leri (PHASE 2'de geldi)
+- [x] Resume desteği + desteklenmeyen/yüklenmemiş durumların dürüst bildirimi (`needs_resume`; `load` replay yok)
+- [ ] Başlık kalıcılığı, arama, arşivleme, migration ileri sürümleri
 
 ## PHASE 8 — Security and Permissions `[ ]`
 
-- [ ] Policy engine, risk sınıfları, onay akışı, timeout = red
-- [ ] Audit log, secret management (KWallet/Secret Service)
-- [ ] Oturum izolasyonu, `SO_PEERCRED` doğrulaması
+- [ ] Policy engine, risk sınıfları, audit log, secret management (KWallet/Secret Service)
+- [ ] `SO_PEERCRED` doğrulaması, oturum izolasyonu, DB dosya izni sıkılaştırması
+- [x] İzin isteği timeout = red (300 sn) ve seçenek doğrulama (PHASE 2)
 
 ## PHASE 9 — Extension Platform `[ ]`
 
 - [ ] MCP araç entegrasyonu
-- [ ] Plugin manifest + WASM/WASI değerlendirmesi
-- [ ] UI'dan plugin kurulum/kaldırma
+- [ ] Plugin manifest + WASM/WASI değerlendirmesi, UI'dan kurulum/kaldırma
 
 ## PHASE 10 — Advanced Intelligence `[ ]`
 
-- [ ] Wake word, hands-free, full duplex
-- [ ] İleri prosodi, context engine, screen context
-- [ ] Multi-agent orkestrasyon, workflow, proactive bildirimler
+- [ ] Wake word, hands-free, full duplex (echo-cancel gerektirir)
+- [ ] İleri prosodi, context engine, ekran bağlamı
+- [ ] Çoklu ajan orkestrasyonu, workflow, proaktif bildirimler
