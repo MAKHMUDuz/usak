@@ -1,0 +1,18 @@
+use cxx_qt_build::{CxxQtBuilder, QmlModule};
+
+fn main() {
+    let qml_files = [
+        "qml/Main.qml",
+        "qml/MainPage.qml",
+        "qml/Navigation.qml",
+        "qml/OverviewPage.qml",
+        "qml/ConversationPage.qml",
+        "qml/AgentPage.qml",
+        "qml/SettingsPage.qml",
+        "qml/PhaseNotice.qml",
+    ];
+
+    CxxQtBuilder::new_qml_module(QmlModule::new("org.jarvis.desktop").qml_files(qml_files))
+        .files(["src/bridge/daemon_bridge.rs"])
+        .build();
+}

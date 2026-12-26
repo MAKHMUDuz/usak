@@ -1,0 +1,7 @@
+/target/
+**/*.rs.bk
+*.sock
+*.log
+.qmlls.ini
+.idea/
+.vscode/

@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/jarvisd",
+    "apps/jarvis-desktop",
+    "crates/jarvis-domain",
+    "crates/jarvis-config",
+    "crates/jarvis-logging",
+    "crates/jarvis-ipc",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.101"
+publish = false
+
+[workspace.dependencies]
+jarvis-config = { path = "crates/jarvis-config" }
+jarvis-logging = { path = "crates/jarvis-logging" }
+jarvis-ipc = { path = "crates/jarvis-ipc" }
+
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["serde", "clock", "std"] }
+thiserror = "2.0"
+uuid = { version = "1.0", features = ["v4", "serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tokio = { version = "1.0", features = ["rt-multi-thread", "macros", "net", "io-util", "signal", "time", "sync"] }
+tempfile = "3.0"
+libc = "0.2"
