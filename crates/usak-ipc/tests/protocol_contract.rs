@@ -313,3 +313,14 @@ fn client_reports_connect_failure_for_missing_socket() {
     let err = health_check(&missing, Duration::from_millis(100)).unwrap_err();
     assert!(matches!(err, ClientError::Connect { .. }));
 }
+
+#[test]
+fn speech_caption_event_uses_tagged_payload_and_round_trips() {
+    let payload = usak_ipc::EventPayload::SpeechCaption {
+        text: "Merhaba dünya.".to_string(),
+    };
+    let value = serde_json::to_value(&payload).unwrap();
+    assert_eq!(value["SpeechCaption"]["text"], "Merhaba dünya.");
+    let back: usak_ipc::EventPayload = serde_json::from_value(value).unwrap();
+    assert_eq!(back, payload);
+}

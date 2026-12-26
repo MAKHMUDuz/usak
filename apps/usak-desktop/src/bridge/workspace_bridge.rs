@@ -60,6 +60,7 @@ pub mod ffi {
         #[qproperty(QString, voice_transcript)]
         #[qproperty(QString, voice_error)]
         #[qproperty(QString, playback_state)]
+        #[qproperty(QString, speech_caption)]
         #[qproperty(QString, last_error)]
         #[qproperty(QString, default_workspace)]
         type WorkspaceBridge = super::WorkspaceBridgeRust;
@@ -136,6 +137,7 @@ pub struct WorkspaceBridgeRust {
     voice_transcript: QString,
     voice_error: QString,
     playback_state: QString,
+    speech_caption: QString,
     last_error: QString,
     default_workspace: QString,
     runtime: Option<Arc<BridgeRuntime>>,
@@ -413,6 +415,8 @@ impl ffi::WorkspaceBridge {
         this.as_mut()
             .set_playback_state(QString::from(snapshot.playback_state));
         this.as_mut()
+            .set_speech_caption(QString::from(snapshot.speech_caption));
+        this.as_mut()
             .set_last_error(QString::from(snapshot.last_error));
     }
 }
@@ -434,6 +438,7 @@ struct Snapshot {
     voice_transcript: String,
     voice_error: String,
     playback_state: String,
+    speech_caption: String,
     last_error: String,
 }
 
@@ -479,6 +484,7 @@ struct Worker {
     voice_transcript: String,
     voice_error: String,
     playback_state: String,
+    speech_caption: String,
     last_error: String,
     auto_prepare_attempted: bool,
 }
@@ -554,6 +560,7 @@ fn run_worker(
         voice_transcript: String::new(),
         voice_error: String::new(),
         playback_state: "idle".to_string(),
+        speech_caption: String::new(),
         last_error: String::new(),
         auto_prepare_attempted: false,
     };
@@ -637,6 +644,7 @@ impl Worker {
             voice_transcript: self.voice_transcript.clone(),
             voice_error: self.voice_error.clone(),
             playback_state: self.playback_state.clone(),
+            speech_caption: self.speech_caption.clone(),
             last_error: self.last_error.clone(),
         }
     }
@@ -1184,6 +1192,7 @@ impl Worker {
                 if state == "listening" {
                     self.voice_transcript.clear();
                     self.voice_partial.clear();
+                    self.speech_caption.clear();
                 }
                 self.voice_state = state;
                 self.voice_error = detail.unwrap_or_default();
@@ -1201,6 +1210,9 @@ impl Worker {
             }
             EventPayload::PlaybackStateChanged { state, .. } => {
                 self.playback_state = state;
+            }
+            EventPayload::SpeechCaption { text } => {
+                self.speech_caption = text;
             }
         }
         self.push();

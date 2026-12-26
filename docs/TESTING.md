@@ -23,7 +23,7 @@ auth'u mevcut olduğu için bu testler çalıştı ve geçti.
 | `usak-domain` | `tests/domain_contract.rs` | 10 | Birim/sözleşme | ID doğrulama, JSON round-trip, yetenek varsayılanları, durum makinesi yasak geçişleri, izin risk sırası, ses çerçevesi |
 | `usak-config` | `tests/paths.rs` | 7 | Birim | XDG runtime/config/data yolları, `USAK_DB_PATH`, socket override, 107 bayt sınırı |
 | `usak-logging` | `src/lib.rs` | 2 | Birim | `USAK_LOG` filtresi, geçersiz/boş geri düşüş |
-| `usak-ipc` | `tests/protocol_contract.rs` | 10 | Sözleşme + mock sunucu | Tel formatı, 256 KiB çerçeve sınırı, yeni istek/yanıt türleri, hata kodları, mock UnixListener ile istemci bağlantı/versiyon/request_id davranışı |
+| `usak-ipc` | `tests/protocol_contract.rs` | 11 | Sözleşme + mock sunucu | Tel formatı, 256 KiB çerçeve sınırı, yeni istek/yanıt türleri, `SpeechCaption` olay tel biçimi/round-trip, hata kodları, mock UnixListener ile istemci davranışı |
 | `usak-persistence` | `src/lib.rs` | 2 | Birim (geçici SQLite) | Şema/migration, oturum+konuşma oluşturma, mesaj delta/complete, listeleme/geçmiş |
 | `usak-adapter-opencode` | `src/` | 8 | Birim | Yetenek eşleme, keşif, yapılandırma doğrulama, olay çevrimi, hata eşleme |
 | `usak-adapter-opencode` | `tests/real_opencode.rs` | 2 | **Gerçek OpenCode ACP** | initialize, `session/new`, prompt streaming, ikinci prompt reddi, cancel, shutdown |
@@ -34,8 +34,40 @@ auth'u mevcut olduğu için bu testler çalıştı ve geçti.
 | `usakd` | `tests/daemon_integration.rs` | 5 | **Gerçek `usakd` süreci** | UDS sağlık, izinler, 8 eşzamanlı istemci, sürüm/istek hataları, bozuk JSON sonrası canlılık, stale socket, ikinci örnek reddi, non-socket koruması, SQLite dosyası oluşumu, `agent.status`, `session.list`, `audio.devices`, `conversation.history`/`chat.send`/`permission.respond`/`voice.listen.start` için tipli hatalar, `voice.listen.stop/cancel`, `events.subscribe` |
 | `usak-desktop` | `src/` | 10 | Birim + mock probe | Cursor arayüz birleştirme (3), daemon health/probe eşleme (7; **mock** socket sunucusu) |
 
-Toplam: **70 test**, 0 başarısız (son çalıştırma: 2026-12-26; gerçek OpenCode
+Toplam: **71 test**, 0 başarısız (son çalıştırma: 2026-12-26; gerçek OpenCode
 dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
+
+### Masaüstü widget'ı doğrulaması — 2026-12-26
+
+`WAYLAND_DEBUG=1` ve gerçek KWin oturumuyla:
+
+- **Açılış:** Uygulama açılınca normal pencere görünmez; yalnızca layer-shell
+  widget'ı sağ kenarda açılır. `zwlr_layer_shell_v1.get_layer_surface(...,
+  scope "usak-widget")` çağrısı görüldü. `widgetWindow.show()` çağrısı
+  gerekli (kök `Item` altındaki `Window` yalnız `visible: true` ile
+  eşlenmedi). Ayarlar penceresi `openWindow("settings")` test kancasıyla
+  açıldı ve widget kartı ekran görüntüsünde doğrulandı; pencere kapatma
+  davranışı kod incelemesiyle sınırlı (gerçek X tıklaması test edilmedi).
+- **Görünümler:** `org.usak.desktop` QML modülüne `qml/assets/arch.svg` ve
+  `skull.svg` qrc ile eklendi. `widget.conf` üzerinden `orb`, `arch`, `skull`,
+  `custom` (geçici SVG dosyası) gerçek ekran görüntüleriyle doğrulandı;
+  `small`+`center`+margin 48 ve `medium`+`top`+margin 24 çalıştı.
+- **Dinleme:** İzole daemon'a `voice.listen.start` gönderilip ekran
+  görüntüsü alındı: mor küre, genişleyen halkalar, `Dinliyorum…` caption'ı.
+  Kayıt `voice.listen.cancel` ile iptal edildi.
+- **Konuşma + caption:** Geçici `pw-loopback` sink'e TTS yönlendirilerek
+  gerçek yanıt üretildi; ekran görüntüsünde orb çevresinde altın/mor
+  kıvılcımlar + parlama ve caption'da o an okunan cümle (`"EFENDIM, hoş
+  geldiniz, bugün enerjimiz yerinde!"`) görüldü. Olaylarda iki `SpeechCaption`
+  ve `preparing/playing/completed ×2`, ardından `idle` alındı.
+- **Sağ tık menüsü:** `menuOpen` test kancasıyla görsel doğrulandı; koyu
+  metin sorunu giderilip açık renk özel satırlar kullanıldı (Ayarlar /
+  Sohbeti Aç / Çıkış). Gerçek fare sağ tıkı ve gerçek basılı tutma bu
+  oturumda otomatik olarak denenmedi (kullanıcı testi gerekli).
+- **Ayarlar dosyası:** `XDG_CONFIG_HOME/USAK/usak-desktop.conf` `[widget]`
+  bölümüyle oluştu; varsayılanlar ve değişiklikler okundu.
+- KWin 6.8 layer-shell yüzeyine buzlu cam (blur) arka planı uyguluyor;
+  şeffaf pencere içinde arka plan hafif bulanık görünüyor (tasarım notu).
 
 ### Arayüz (Milestone 1) doğrulaması — 2026-12-26
 
@@ -72,12 +104,12 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
   kalıyordu. `generation_is_current` / `borrow_and_update` eklendi; izole
   daemon'da tek kelimelik yanıt (`"tamam"`) testi artık `preparing → playing →
   completed` ve `VoiceStateChanged idle` üretiyor (`fix-test` E2E, 2026-12-26).
-- **Hâlâ manuel doğrulanmadı:** Gerçek fareyle basılı tutup bırakma (düzeltme
-  sonrası), ajan konuşurken kıvılcım animasyonunun ekran görüntüsü, klavye
-  kısayollarının (Ctrl+1..4) gerçek pencere odağındayken çalışması ve
-  kullanıcının kendi sesiyle komut cümlesi söylemesi. Kullanıcı kısa bir
-  tıklama yaptıysa "Kayıt çok kısa" hatası görmüş olabilir; bu artık sessiz
-  `idle` dönüşüne çevrildi.
+- **Hâlâ manuel doğrulanmadı:** Widget üzerinde gerçek fareyle basılı tutup
+  bırakma, gerçek sağ tık menüsü tıklaması, ayarlar penceresinin gerçek
+  kapatma düğmesiyle gizlenmesi, Ctrl+1..4 kısayolları ve kullanıcının kendi
+  sesiyle komut cümlesi söylemesi. Kullanıcı kısa bir tıklama yaptıysa
+  "Kayıt çok kısa" hatası görmüş olabilir; bu artık sessiz `idle` dönüşüne
+  çevrildi.
 
 ### Mock / gerçek ayrımı
 

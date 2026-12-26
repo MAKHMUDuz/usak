@@ -31,18 +31,30 @@ Tamamlanan ve gerçek süreçlerle doğrulanan kapsam:
     tabanlı barge-in (`voice.audio.stop` yalnızca sesi keser, ajanı iptal etmez).
 - `usak-desktop`: Qt 6 + QML + Kirigami; `DaemonBridge` sağlık probe'u ve
   `WorkspaceBridge` (arka plan istek/olay işçileri, JSON property'ler,
-  invokable komutlar). Sayfalar:
-  - **Genel Bakış**: daemon bağlantısı, sürüm, PID, uptime, socket.
-  - **Sohbet (varsayılan açılış)**: ortada büyük mikrofon; basılı tutunca
-    dalga halkaları + ses çubukları, ajan konuşurken dönen kıvılcımlar ve
-    parlama. Oturum açılışta otomatik seçilir/sürdürülür/oluşturulur; mesaj
-    geçmişi, izin kartı, hata bandı, "Sesi Durdur / Ajanı Durdur / Kaydı İptal
-    Et / Oturumu Sürdür", isteğe bağlı klavye bestecisi. Klavye kısayolları:
-    Ctrl+1 Genel Bakış, Ctrl+2 Sohbet, Ctrl+3 Ajanlar, Ctrl+4 Ayarlar.
-  - **Ajanlar**: OpenCode durumu/yetenekleri/auth yönlendirmesi, yeni oturum,
-    oturum listesi (Sohbette Aç / Sürdür / Kapat).
-  - **Ayarlar**: PipeWire mikrofon/hoparlör seçimi, cihaz yenileme, salt
-    okunur socket bilgisi.
+  invokable komutlar).
+  - **Masaüstü widget'ı (varsayılan açılış):** Uygulama normal pencere olarak
+    değil, **KDE Wayland layer-shell** (`org.kde.layershell`, `LayerOverlay`)
+    ile sağ kenarda, diğer pencerelerin üstünde duran şeffaf bir widget
+    olarak açılır. Ortada seçilen nesne (Orb, Arch, Kuru Kafa, Mikrofon veya
+    özel PNG/SVG/WebP/GIF); **basılı tut** → konuş → bırak. Dinlerken genişleyen
+    halkalar + "Dinliyorum…" / geçici transkript; ajan konuşurken dönen
+    kıvılcımlar + parlayan hale ve **o an okunan cümle** altta küçük yazı
+    olarak görünür. **Sağ tık:** Ayarlar / Sohbeti Aç / Çıkış. Ayarlar veya
+    sohbet penceresini kapatmak uygulamayı durdurmaz, yalnızca gizler.
+    Görünüm, boyut, sağ boşluk (8–96 px), dikey konum (üst/orta/alt), etkin
+    ekran takibi, küçük yazılar ve hareket azaltma
+    `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` içinde saklanır (ADR 0009).
+  - **Ayarlar/sohbet penceresi (widget menüsünden açılır):** **Genel Bakış**
+    (daemon bağlantısı, sürüm, PID, uptime, socket); **Sohbet** (aynı büyük
+    mikrofon arayüzü, mesaj geçmişi, izin kartı, hata bandı, "Sesi Durdur /
+    Ajanı Durdur / Kaydı İptal Et / Oturumu Sürdür", isteğe bağlı klavye
+    bestecisi); **Ajanlar** (OpenCode durumu/yetenekleri/auth yönlendirmesi,
+    yeni oturum, oturum listesi); **Ayarlar** (widget görünümü + PipeWire
+    mikrofon/hoparlör seçimi, cihaz yenileme, salt okunur socket bilgisi).
+    Klavye kısayolları (pencere odaktayken): Ctrl+1..4.
+  - Widget için KWin 6.8 layer-shell arka planına buzlu cam (blur) uygular;
+    pencere dikdörtgeni içindeki şeffaf alanlar fare girişini yakalar (input
+    region maskesi yok).
 
 ### Açıkça doğrulanmayanlar
 
@@ -73,6 +85,7 @@ Kurulu olması gerekenler:
 - Rust 1.101+ (`rustup`, `rustfmt`, `clippy`)
 - `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`
 - `kirigami`, `qqc2-desktop-style`, `breeze-icons`
+- `layer-shell-qt` (KDE Plasma 6 Wayland; bu makinede 6.8.4 kurulu)
 - `gcc` / `g++`, `cmake`, `ninja`, `pkg-config`
 - `opencode` (test edilen: v2.6.7) + `opencode auth login`
 - `pipewire` (`pw-record`, `pw-play`, `wpctl`, `pw-record` süreçleri için)

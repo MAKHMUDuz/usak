@@ -57,7 +57,8 @@ Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 - [ ] Ajan hâlâ üretirken barge-in testi
 - [ ] Wayland arayüzünde gerçek fareyle basılı tutup bırakma ve ajan konuşurken kıvılcım görselinin manuel doğrulanması
 - [ ] TTS doğallığı: sentez/oynatma prefetch hattı (cümle arası boşluğu kaldır) + daha doğal Türkçe ses modeli araştırması
-- [ ] Yüzen orb/widget (KDE Wayland fizibilitesi + Plasma applet/katman seçimi)
+- [x] KDE layer-shell yüzen widget: varsayılan açılış, sağ kenar `LayerOverlay`, sağ tık menüsü, gizli ayar/sohbet penceresi, Orb/Arch/Kuru Kafa/Mikrofon/özel görsel, canlı `SpeechCaption`, kalıcı widget ayarları (ADR 0009)
+- [ ] Widget'ta gerçek fareyle basılı tutma, sağ tık menüsü tıklaması ve ayarlar penceresini kapatma davranışının kullanıcı tarafından doğrulanması
 
 ## PHASE 5 — Multi-Agent Support `[ ]`
 

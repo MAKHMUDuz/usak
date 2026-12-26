@@ -54,6 +54,13 @@ değildir.
 - Barge-in yalnızca sesi keser (`voice.audio.stop`), ajanı iptal etmez;
   ajan iptali ayrı `chat.cancel` isteğidir.
 - Sistem ses ayarları/varsayılan cihaz değiştirilmez; seçim daemon belleğinde.
+- Masaüstü widget'ı KDE layer-shell (`LayerOverlay`, `scope: usak-widget`)
+  ile diğer pencerelerin üstünde çizilir; klavye odağı almaz
+  (`KeyboardInteractivityNone`), fare girişi yalnızca widget dikdörtgeninde
+  yakalanır. Sağ tık menüsü pencere içinde çizilir. Widget ayarları
+  `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` dosyasında tutulur; gizli bilgi
+  içermez. Özel görsel yolu kullanıcının seçtiği yerel dosyadan salt okunur
+  yüklenir.
 
 ### Süreç yaşam döngüsü
 - SIGINT/SIGTERM: yeni bağlantı kabul edilmez, ses kaydı iptal, ses durdur,

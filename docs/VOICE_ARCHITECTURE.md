@@ -195,6 +195,28 @@ Arayüzde PTT (yenilenen sade Sohbet sayfası):
 - Kısa yanlışlıkla tıklama (`< 0,25 sn`) kırmızı hata ekranı bırakmaz; kayıt
   iptal edilip sessizce `idle` durumuna dönülür.
 
+### Masaüstü widget'ı ve canlı caption (2026-12-26)
+- Uygulama açılışta yalnızca sağ kenardaki KDE layer-shell widget'ını açar
+  (`LayerOverlay`, `AnchorRight`, dikey üst/orta/alt, `KeyboardInteractivityNone`,
+  şeffaf). Ayrıntı: ADR 0009.
+- Widget'ta basılı tutma doğrudan `MouseArea` ile `voice.listen.start/stop`
+  çağırır; dinleme sırasında düğme devre dışı kalmadığı için PTT kesilmez.
+- TTS işçisi her cümleyi oynatmaya başladığında yeni `SpeechCaption { text }`
+  olayını yayınlar; `WorkspaceBridge` bunu `speech_caption` özelliği yapar.
+  Widget alt yazısı sırasıyla: bağlantı hatası/bağlanıyor → oturum hazırlanıyor
+  → dinleme (`voice_partial` veya "Dinliyorum…") → yazıya dökülüyor →
+  konuşma (`speech_caption` veya "Ajan konuşuyor…") → düşünüyor → hata;
+  boştayken küçük "Basılı tut → konuş" ipucu.
+- Görünüm presetleri: Orb, Arch, Kuru Kafa, Mikrofon, Özel görsel; boyut,
+  sağ boşluk, dikey konum, etkin ekran takibi, caption ve hareket azaltma
+  ayarları `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` içinde kalıcıdır.
+- Gerçek Wayland doğrulaması: widget'ın tek başına açılması; Orb/Arch/Skull/
+  özel SVG; `center`+`small`+margin; dinleme halkaları ve `Dinliyorum…`;
+  konuşma sırasında kıvılcımlar + o an okunan cümlenin (`EFENDIM, hoş
+  geldiniz...`) caption'ı; ayarlar penceresinin widget kartı. Sağ tık menüsü
+  görsel olarak doğrulandı; gerçek fare sağ tıkı ve basılı tutma kullanıcı
+  testine kaldı.
+
 ### Düzeltilen ses/arayüz hataları (2026-12-26)
 - **PTT basılı tutma:** Dinleme olayı gelince `pttEnabled` içindeki
   `voiceState !== "listening"` koşulu düğmeyi devre dışı bırakıyordu; Qt Quick

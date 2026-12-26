@@ -52,6 +52,15 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
   sentez başlamıyor → ~0.6 sn boşluk), `tr_TR-dfki-medium` orta kalite/robotik
   ve her cümle ayrı Piper süreci; iyileştirme adayları prefetch'li
   sentez/oynatma hattı ve daha doğal Türkçe ses modeli.
+- **Masaüstü widget'ı (ADR 0009) uygulandı:** Uygulama açılışta pencere değil,
+  sağ kenarda KDE layer-shell (`org.kde.layershell`, `LayerOverlay`) widget'ı
+  açar. Sağ tık → Ayarlar / Sohbeti Aç / Çıkış; ayar/sohbet penceresi kapansa
+  da yaşar. Görünümler: Orb, Arch, Kuru Kafa, Mikrofon, özel PNG/SVG/WebP/GIF;
+  boyut, sağ boşluk, dikey konum, etkin ekran takibi, caption ve hareket
+  azaltma `~/.config/USAK/usak-desktop.conf` içinde kalıcı. Dinleme halkaları,
+  konuşma kıvılcımları ve o an okunan cümleyi gösteren `SpeechCaption` olayı
+  gerçek Wayland ekran görüntüleriyle doğrulandı. Gerçek fare tıklaması/sağ
+  tıkı ve basılı tutma kullanıcı testine kaldı.
 - **Arayüz:** Yeni sade Sohbet sayfası gerçek Wayland penceresinde açıldı;
   otomatik oturum, `connected=true`, `Dinliyorum…` durumu, animasyon ve
   kısmi transkript görüldü. Ancak **gerçek fareyle basılı tutma**, ajan
@@ -85,7 +94,7 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
 |---|---|
 | `cargo fmt --all -- --check` | Başarılı (yazıldı, kontrol edildi) |
 | `cargo check --workspace` | Başarılı |
-| `cargo test --workspace` | **70 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3: safeword 2 + TTS regresyon 1) |
+| `cargo test --workspace` | **71 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3: safeword 2 + TTS regresyon 1; ipc 11) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Başarılı, uyarı yok |
 | `cargo build -p usakd -p usak-desktop` | Başarılı |
 | Offscreen `usak-desktop` + canlı daemon | `ui.ready` + otomatik oturum oluşturma/sürdürme, `connected=true`, QML kök hatası yok |
@@ -94,7 +103,7 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
 
 Test dağılımı: domain 10, config 7, logging 2, ipc 10, persistence 2,
 audio 6, stt 1, tts 4, adaptör birim 8 + gerçek 2, usakd birim 3 + entegrasyon 5,
-desktop 10 = **70**.
+desktop 10 = **71** (ipc `SpeechCaption` sözleşme testi dahil).
 
 ## 4. Performans özeti (debug, tek örneklem)
 

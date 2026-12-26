@@ -25,7 +25,7 @@ commit edilmemiştir. Push yapılmadı.
   0,333 sn; ajan yanıtı 1,96–2,96 sn; tek cümle TTS sentezi 0,62 sn;
   `session.create` 2,81 sn; `voice.audio.stop` ack 0,16 ms. 3 cümlelik
   yanıtın tüm seslendirmesi ~16 sn sürüyor (bilinen TTS darboğazı).
-- Test: `cargo test --workspace` **70 test, 0 başarısız**; clippy uyarısız;
+- Test: `cargo test --workspace` **71 test, 0 başarısız**; clippy uyarısız;
   offscreen QML yükleme + canlı daemon köprü bağlantısı doğrulandı.
 - **Açıkça yapılmayan/doğrulanmayan:** arayüzün Wayland'da tıklama/klavye/
   PTT ile manuel etkileşimi; gerçek OpenCode izin diyaloğu (izin isteği
@@ -106,7 +106,7 @@ commit edilmemiştir. Push yapılmadı.
 | whisper-server RSS / GPU belleği | ~156 MiB / 1605 MiB |
 | Piper Python tepe RSS | ~228 MiB |
 | Desktop RSS (offscreen software) | 91,1 MiB (Wayland yeni UI ölçülmedi) |
-| Test sonucu | 70 test, 0 başarısız; clippy uyarısız |
+| Test sonucu | 71 test, 0 başarısız; clippy uyarısız |
 
 Ayrıntı ve koşullar: `docs/PERFORMANCE.md`.
 
@@ -140,6 +140,19 @@ Ayrıntı ve koşullar: `docs/PERFORMANCE.md`.
 7. **Masaüstü yükleme:** offscreen Qt ile tüm QML sayfaları yüklendi;
    `WorkspaceBridge` canlı daemon'a bağlandı ve oturum listesini aldı.
    (Wayland'da manuel etkileşim yapılmadı.)
+
+### 5.0. Masaüstü widget'ı (ADR 0009)
+
+- Uygulama açılışta normal pencere değil, sağ kenarda `LayerOverlay`
+  layer-shell widget'ı açar; ayarlar/sohbet penceresi gizli başlar ve sağ tık
+  menüsünden (Ayarlar / Sohbeti Aç / Çıkış) açılır; kapatınca gizlenir.
+- 5 görünüm (Orb, Arch, Kuru Kafa, Mikrofon, özel PNG/SVG/WebP/GIF), boyut,
+  sağ boşluk, dikey konum, etkin ekran takibi, caption ve hareket azaltma;
+  `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` kalıcılığı.
+- Dinleme halkaları, konuşma kıvılcımları, o an okunan cümleyi gösteren yeni
+  `SpeechCaption` IPC olayı ve widget alt yazısı gerçek Wayland ekran
+  görüntüleriyle doğrulandı. Gerçek fare PTT/sağ tık tıklaması kullanıcı
+  testine kaldı.
 
 ### 5.1. Kullanıcı geri bildirimi sonrası düzeltmeler (2026-12-26)
 

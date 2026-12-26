@@ -321,6 +321,10 @@ pub enum EventPayload {
         state: String,
         message_id: Option<String>,
     },
+    /// TTS'in o an seslendirmeye başladığı cümle (widget altı yazısı).
+    SpeechCaption {
+        text: String,
+    },
 }
 
 /// Sunucudan `events.subscribe` sonrası akan olay çerçevesi.

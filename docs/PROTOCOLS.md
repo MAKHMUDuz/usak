@@ -138,6 +138,7 @@ Hata kodları: `invalid_request`, `unsupported_version` (+`supported_version`),
 | `TranscriptFinal` | `text` |
 | `TranscriptFailed` | `message` |
 | `PlaybackStateChanged` | `state`, `message_id?` |
+| `SpeechCaption` | `text` — TTS'in o an oynatmaya başladığı cümle (widget alt yazısı) |
 
 Ses durum adları: `idle`, `listening`, `transcribing`, `sending`,
 `agent_thinking`, `agent_speaking`, `interrupted`, `error`.

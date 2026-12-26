@@ -105,3 +105,16 @@ kullanılmaz.
   ortam değişkenleriyle geçersiz kılınabilir.
 - `piper_tts` tekerlekleri hash doğrulamalı bir kurulum betiğiyle
   kurulmadı; gelecekte checksum sabitlemesi önerilir.
+
+
+## 5. Masaüstü widget'ı için eklenen sistem bileşeni (PHASE 3+ / ADR 0009)
+
+| Bileşen | Sürüm / durum | Kullanım |
+|---|---|---|
+| `layer-shell-qt` | 6.8.4, **kurulu** (yeni paket kurulmadı) | QML `org.kde.layershell 1.0`: `Window` layer-shell (`LayerOverlay`, `AnchorRight`, `exclusionZone`, `margins`, `keyboardInteractivity`, `scope`); ayrıca `libLayerShellQtInterface.so` ve Qt Wayland `liblayer-shell.so` eklentisi |
+| KWin `zwlr_layer_shell_v1` | v5, oturumda etkin | Widget'ın sağ kenarda, diğer pencerelerin üstünde konumlanması |
+| Qt `QtCore.Settings` / `QtQuick.Dialogs` | Qt 6.12.1 ile birlikte | `USAK/usak-desktop.conf` widget ayarları ve özel görsel dosya seçici |
+
+Yeni Rust crate'i eklenmedi. Widget görselleri (`qml/assets/arch.svg`,
+`skull.svg`) USAK kaynağıdır; kullanıcı tarafından sağlanan özel görseller
+lisansına tabidir.

@@ -7,7 +7,12 @@ RowLayout {
 
     property QtObject bridge
     property QtObject workspace
+    property QtObject widgetSettings
     property string currentPage: "conversation"
+
+    function openPage(page) {
+        root.currentPage = page
+    }
 
     spacing: 0
 
@@ -70,6 +75,7 @@ RowLayout {
             visible: root.currentPage === "settings"
             bridge: root.bridge
             workspace: root.workspace
+            widgetSettings: root.widgetSettings
         }
     }
 }

@@ -59,6 +59,20 @@ pub fn run() -> ExitCode {
     }
 
     QGuiApplication::set_desktop_file_name(&QString::from(DESKTOP_FILE_NAME));
+    if app.as_mut().is_some() {
+        app.as_mut()
+            .unwrap()
+            .set_organization_name(&QString::from("USAK"));
+        app.as_mut()
+            .unwrap()
+            .set_organization_domain(&QString::from("usak.local"));
+        app.as_mut()
+            .unwrap()
+            .set_application_name(&QString::from("usak-desktop"));
+        app.as_mut()
+            .unwrap()
+            .set_application_display_name(&QString::from("USAK"));
+    }
 
     if env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
         QQuickStyle::set_style(&QString::from(KDE_STYLE));

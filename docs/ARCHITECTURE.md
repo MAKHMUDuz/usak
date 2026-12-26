@@ -160,9 +160,42 @@ Bunlar için sahte/boş crate yoktur.
 - İşçi yalnızca kendi başlattığı socket bağlantılarını kullanır; yeni
   `AgentManager` yoktur, ajan mantığı daemon'dadır.
 
-### QML sayfaları
-- Varsayılan açılış sayfası `ConversationPage`'dir (Ctrl+1..4 kısayolları ile
-  diğer sayfalara geçilir).
+### Masaüstü widget'ı (Standart açılış — ADR 0009)
+- `Main.qml` artık görünmez bir kök `Item`'dır; ortak `DaemonBridge` ve
+  `WorkspaceBridge` burada oluşturulur, `QtCore.Settings` (`category:
+  "widget"`) kalıcı widget ayarlarını tutar.
+- Altında iki `Window` vardır:
+  - `Kirigami.AbstractApplicationWindow` (Ayarlar/Sohbet) — `visible: false`
+    başlar; `app.openWindow(page)` `mainPage.openPage(...)`, `show()`,
+    `raise()`, `requestActivate()` çağırır. `onClosing` kapatmayı reddedip
+    pencereyi gizler; uygulama widget ile yaşamaya devam eder.
+  - `WidgetView.qml` taşıyan layer-shell `Window` — `org.kde.layershell 1.0`:
+    `layer: LayerOverlay`, `anchors: AnchorRight | (AnchorTop/Bottom veya
+    orta)`, `exclusionZone: -1`, `margins`, `keyboardInteractivity:
+    KeyboardInteractivityNone`, `activateOnShow: false`, `color:
+    "transparent"`, `scope: "usak-widget"`, `wantsToBeOnActiveScreen:
+    widgetSettings.activeScreen`. Kök pencere olmadığı için açılışta
+    `widgetWindow.show()` açıkça çağrılır.
+- `WidgetView`: büyükçe nesne (`orb`/`arch`/`skull`/`mic`/özel görsel;
+  PNG/SVG/WebP/GIF; `reduceMotion`), dinlemede 3 genişleyen halka, konuşmada
+  parlama + 12 kıvılcım, altında 3 satırlık caption. Sol tık basılı tutma
+  `MouseArea` ile `voice_listen_start/stop` çağırır (`Controls.Button`
+  kullanılmaz; devre dışı kalınca `canceled` üretme tuzağı yoktur). Sağ tık
+  menüsü ayrı popup açmamak için pencere içinde çizilir: Ayarlar / Sohbeti
+  Aç / Çıkış (`Qt.quit()`).
+- Caption kaynağı: bağlantı/oturum durumu, `voice_partial` (dinleme),
+  `agentBusy` (düşünüyor), yeni `SpeechCaption` olayından gelen
+  `speech_caption` (o an okunan cümle), hata. Ayarlar sayfasındaki
+  "Masaüstü widget'ı" kartı presetleri, özel dosya seçiciyi, boyutu, sağ
+  boşluğu, dikey konumu, etkin ekran takibini, caption ve hareket azaltmayı
+  canlı değiştirir.
+- KWin 6.8 layer-shell yüzeylerine buzlu cam arka planı uygular; orb/caption
+  arkası hafif bulanık görünür. Pencere dikdörtgeninin şeffaf kısımları da
+  fare girişini yakalar (input region maskesi yok).
+
+### QML sayfaları (ayarlar/sohbet penceresi)
+- Pencere widget menüsünden açıldığında ilk sayfa `ConversationPage`'dir
+  (Ctrl+1..4 kısayolları ile diğer sayfalara geçilir).
 - `OverviewPage`: daemon sağlığı (PHASE 1 sözleşmesi korunur).
 - `ConversationPage` (sade sesli asistan): ortada büyük dairesel mikrofon
   düğmesi; `listening` sırasında 3 genişleyen halka + 7 çubuklu dalga,

@@ -718,6 +718,14 @@ pub(crate) async fn tts_worker(
             }
         };
         state.publish_playback("playing", &job, None);
+        state.publish_event(
+            EventPayload::SpeechCaption {
+                text: job.text.clone(),
+            },
+            Some(job.conversation_id.clone()),
+            Some(job.session_id.clone()),
+            None,
+        );
         // Cümle başına PCM16 baytları sınırlı parçalar halinde yazılır.
         let pcm_bytes: Vec<u8> = audio
             .samples
