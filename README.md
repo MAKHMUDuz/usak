@@ -2,6 +2,12 @@
 
 **Native Linux AI Agent Desktop · Rust · KDE Plasma 6 · Qt 6 + Kirigami**
 
+> **🚧 Hazırlık aşamasında — yakında nihai sürüm paylaşılacaktır.**
+> USAK, bilgisayarınızda hâlihazırda kullandığınız CLI ajan modellerine
+> konuşma yeteneği kazandıran yerel bir masaüstü widget'ıdır. Nihai widget
+> sürümü henüz yayımlanmadı; bu depo geliştirilen çekirdek kodu ve belgeleri
+> içerir.
+
 USAK, kullanıcının seçtiği CLI yapay zekâ ajanıyla (şu anda **OpenCode ACP v1**)
 metin veya **yerel Türkçe ses** üzerinden iletişim kurmasını sağlayan native
 bir masaüstü istemcisidir. USAK kendisi ikinci bir LLM değildir; ajanın gerçek
