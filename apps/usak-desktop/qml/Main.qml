@@ -43,7 +43,7 @@ Item {
         id: widgetSettings
         category: "widget"
 
-        property string appearance: "orb"
+        property string appearance: "characters"
         property string customImage: ""
         property string size: "medium"
         property int margin: 24

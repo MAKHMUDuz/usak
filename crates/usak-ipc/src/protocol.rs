@@ -375,6 +375,11 @@ pub enum RequestBody {
     VoiceListenStart {
         conversation_id: String,
     },
+    /// Dinlemeyi başlat/durdur (dikte mantığı): kayıt yokken başlatır,
+    /// kayıt varken bitirip nihai transkripti ajana gönderir.
+    VoiceListenToggle {
+        conversation_id: String,
+    },
     VoiceListenStop,
     VoiceListenCancel,
     VoiceAudioStop,
@@ -462,6 +467,10 @@ impl Request {
                 "voice.listen.start",
                 json!({"conversation_id": conversation_id}),
             ),
+            RequestBody::VoiceListenToggle { conversation_id } => (
+                "voice.listen.toggle",
+                json!({"conversation_id": conversation_id}),
+            ),
             RequestBody::VoiceListenStop => ("voice.listen.stop", Value::Null),
             RequestBody::VoiceListenCancel => ("voice.listen.cancel", Value::Null),
             RequestBody::VoiceAudioStop => ("voice.audio.stop", Value::Null),
@@ -542,6 +551,9 @@ impl Request {
                 option_id: optional_string(&wire.payload, "option_id")?,
             },
             "voice.listen.start" => RequestBody::VoiceListenStart {
+                conversation_id: required_string(&wire.payload, "conversation_id")?,
+            },
+            "voice.listen.toggle" => RequestBody::VoiceListenToggle {
                 conversation_id: required_string(&wire.payload, "conversation_id")?,
             },
             other => return Err(ProtocolError::UnknownRequestType(other.to_string())),

@@ -61,6 +61,18 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
   konuşma kıvılcımları ve o an okunan cümleyi gösteren `SpeechCaption` olayı
   gerçek Wayland ekran görüntüleriyle doğrulandı. Gerçek fare tıklaması/sağ
   tıkı ve basılı tutma kullanıcı testine kaldı.
+- **Karakterler + dikte + global kısayol (ADR 0010):** Varsayılan widget
+  görünümü kullanıcının `karakterler/` klasöründeki PNG'ler; çerçeve/caption
+  kutusu yok, aynı widget boyutu. Durum makinesi: normal → düşünüyorum /
+  daha fazla düşünüyorum → yanıt/araç içeriğine göre tepki karakteri
+  (`ok anlasildi`, `siritmak`, `aslinda guzel fikrim var` vb.) veya hata/
+  sessiz kayıtta `bilmiyorum`/`bu ne laan`. Tıklama ve **Ctrl+Alt+U** global
+  kısayolu (KGlobalAccel + `usak-desktop --toggle-listen`) dikte mantığıyla
+  çalışır: ilk tetikleme dinlemeyi başlatır, ikincisi bitirip nihai
+  transkripti ajana gönderir; `EnergyVad.saw_speech()` false ise sessiz kayıt
+  STT'ye gitmez. Gerçek Wayland ekran görüntüleriyle `normal`,
+  `dusunuyorum`, `bilmiyorum`, `ok anlasildi` doğrulandı; global kısayol
+  gerçek daemon üzerinde çalıştı.
 - **Arayüz:** Yeni sade Sohbet sayfası gerçek Wayland penceresinde açıldı;
   otomatik oturum, `connected=true`, `Dinliyorum…` durumu, animasyon ve
   kısmi transkript görüldü. Ancak **gerçek fareyle basılı tutma**, ajan
@@ -94,7 +106,7 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
 |---|---|
 | `cargo fmt --all -- --check` | Başarılı (yazıldı, kontrol edildi) |
 | `cargo check --workspace` | Başarılı |
-| `cargo test --workspace` | **71 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3: safeword 2 + TTS regresyon 1; ipc 11) |
+| `cargo test --workspace` | **72 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3; ipc 12) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Başarılı, uyarı yok |
 | `cargo build -p usakd -p usak-desktop` | Başarılı |
 | Offscreen `usak-desktop` + canlı daemon | `ui.ready` + otomatik oturum oluşturma/sürdürme, `connected=true`, QML kök hatası yok |
@@ -103,7 +115,7 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
 
 Test dağılımı: domain 10, config 7, logging 2, ipc 10, persistence 2,
 audio 6, stt 1, tts 4, adaptör birim 8 + gerçek 2, usakd birim 3 + entegrasyon 5,
-desktop 10 = **71** (ipc `SpeechCaption` sözleşme testi dahil).
+desktop 10 = **72** (ipc `SpeechCaption` + `voice.listen.toggle` sözleşme testleri dahil).
 
 ## 4. Performans özeti (debug, tek örneklem)
 

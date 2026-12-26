@@ -167,6 +167,11 @@ Item {
                         spacing: Kirigami.Units.smallSpacing
 
                         Controls.Button {
+                            text: "Karakterler"
+                            highlighted: root.widgetSettings && root.widgetSettings.appearance === "characters"
+                            onClicked: root.setAppearance("characters")
+                        }
+                        Controls.Button {
                             text: "Orb"
                             highlighted: root.widgetSettings && root.widgetSettings.appearance === "orb"
                             onClicked: root.setAppearance("orb")
@@ -192,6 +197,26 @@ Item {
                             onClicked: root.setAppearance("custom")
                         }
                         Item { Layout.fillWidth: true }
+                    }
+
+                    Controls.Label {
+                        visible: root.widgetSettings && root.widgetSettings.appearance === "characters"
+                        text: root.workspace && root.workspace.characters_dir.length > 0
+                              ? "Karakter klasörü: " + root.workspace.characters_dir
+                              : "Karakter klasörü bulunamadı. Proje kökündeki karakterler/ klasörünü veya USAK_CHARACTERS_DIR ortam değişkenini kullanın."
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.8
+                        wrapMode: Text.WrapAnywhere
+                        Layout.fillWidth: true
+                    }
+
+                    Controls.Label {
+                        visible: root.widgetSettings && root.widgetSettings.appearance === "characters"
+                        text: "Karakterler duruma göre otomatik seçilir: normal → düşünüyorum / daha fazla düşünüyorum → yanıtın içeriğine göre uygun tepki (ok anlaşıldı, sırıtma, güzel fikir, bilmiyorum vb.)."
+                        color: Kirigami.Theme.textColor
+                        opacity: 0.8
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
                     }
 
                     RowLayout {

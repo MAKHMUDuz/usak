@@ -14,6 +14,19 @@ const KDE_STYLE: &str = "org.kde.desktop";
 const DISABLED_WAYLAND_INTERFACES_ENV: &str = "QT_WAYLAND_DISABLED_INTERFACES";
 const CURSOR_SHAPE_INTERFACE: &str = "wp_cursor_shape_manager_v1";
 
+extern "C" {
+    /// KGlobalAccel ile `Ctrl+Alt+U` (kullanıcı değiştirebilir) kısayolunu
+    /// kaydeder; basıldığında callback Qt ana iş parçacığında çağrılır.
+    fn usak_global_shortcut_register(callback: extern "C" fn());
+}
+
+extern "C" fn global_shortcut_triggered() {
+    std::thread::spawn(|| match crate::control::toggle_listen_from_env() {
+        Ok(message) => tracing::info!(%message, "global kısayol: dinleme değiştirildi"),
+        Err(error) => tracing::warn!(%error, "global kısayol: dinleme değiştirilemedi"),
+    });
+}
+
 /// Mevcut `QT_WAYLAND_DISABLED_INTERFACES` değerine cursor-shape arayüzünü ekler.
 ///
 /// KWin 6.8 + Qt 6.12'de `wp_cursor_shape_v1` üzerinden istenen `default` imleç,
@@ -76,6 +89,13 @@ pub fn run() -> ExitCode {
 
     if env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
         QQuickStyle::set_style(&QString::from(KDE_STYLE));
+    }
+
+    // Sistem geneli kısayol: KGlobalAccel (KDE) — Ctrl+Alt+U varsayılan.
+    // QCoreApplication adları yukarıda ayarlandıktan sonra kaydedilir.
+    // SAFETY: QGuiApplication yaşıyor ve çağrı Qt ana iş parçacığında yapılıyor.
+    unsafe {
+        usak_global_shortcut_register(global_shortcut_triggered);
     }
 
     let mut engine = QQmlApplicationEngine::new();

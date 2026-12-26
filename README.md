@@ -35,15 +35,28 @@ Tamamlanan ve gerçek süreçlerle doğrulanan kapsam:
   - **Masaüstü widget'ı (varsayılan açılış):** Uygulama normal pencere olarak
     değil, **KDE Wayland layer-shell** (`org.kde.layershell`, `LayerOverlay`)
     ile sağ kenarda, diğer pencerelerin üstünde duran şeffaf bir widget
-    olarak açılır. Ortada seçilen nesne (Orb, Arch, Kuru Kafa, Mikrofon veya
-    özel PNG/SVG/WebP/GIF); **basılı tut** → konuş → bırak. Dinlerken genişleyen
-    halkalar + "Dinliyorum…" / geçici transkript; ajan konuşurken dönen
-    kıvılcımlar + parlayan hale ve **o an okunan cümle** altta küçük yazı
-    olarak görünür. **Sağ tık:** Ayarlar / Sohbeti Aç / Çıkış. Ayarlar veya
-    sohbet penceresini kapatmak uygulamayı durdurmaz, yalnızca gizler.
-    Görünüm, boyut, sağ boşluk (8–96 px), dikey konum (üst/orta/alt), etkin
-    ekran takibi, küçük yazılar ve hareket azaltma
-    `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` içinde saklanır (ADR 0009).
+    olarak açılır. **Varsayılan görünüm `Karakterler`**: proje kökündeki
+    `karakterler/` klasöründeki PNG'ler (veya `USAK_CHARACTERS_DIR` / XDG veri
+    dizini) aynı widget boyutunda, **çerçevesiz/arka plansız** gösterilir.
+    Duruma göre otomatik değişir: `normal` → `dusunuyorum` (3,5 sn sonra veya
+    araç çağrısında `daha fazla dusunuyorum`) → yanıt içeriğine göre uygun
+    tepki (`siritmak`, `ok anlasildi`, `aslinda guzel fikrim var`,
+    `nah yapamassin`, `bu beni asar`, `cildirdim`, …) veya hatalarda
+    `bilmiyorum` / `bu ne laan`. Diğer görünümler: Orb, Arch, Kuru Kafa,
+    Mikrofon, özel PNG/SVG/WebP/GIF.
+  - **Dikte mantığı + global kısayol:** Widget'a bir kez tıklayınca dinleme
+    başlar, ikinci tıklayınca kayıt biter ve transkript ajana gönderilir
+    (aynı mantık Sohbet sayfasındaki mikrofon için de geçerli). Herhangi bir
+    penceredeyken **Ctrl+Alt+U** aynı işi yapar (KDE KGlobalAccel; System
+    Settings → Shortcuts'tan değiştirilebilir; `usak-desktop --toggle-listen`
+    da aynı komutu çalıştırır). Dinlerken halkalar + "Dinliyorum…" / geçici
+    transkript; ajan konuşurken kıvılcımlar ve **o an okunan cümle** altta
+    kontur gölgeli küçük yazı olarak görünür (çerçeve/kutu yok). **Sağ tık:**
+    Ayarlar / Sohbeti Aç / Çıkış. Ayarlar veya sohbet penceresini kapatmak
+    uygulamayı durdurmaz, yalnızca gizler. Görünüm, boyut, sağ boşluk
+    (8–96 px), dikey konum (üst/orta/alt), etkin ekran takibi, küçük yazılar ve
+    hareket azaltma `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` içinde saklanır
+    (ADR 0009, ADR 0010).
   - **Ayarlar/sohbet penceresi (widget menüsünden açılır):** **Genel Bakış**
     (daemon bağlantısı, sürüm, PID, uptime, socket); **Sohbet** (aynı büyük
     mikrofon arayüzü, mesaj geçmişi, izin kartı, hata bandı, "Sesi Durdur /
@@ -86,6 +99,8 @@ Kurulu olması gerekenler:
 - `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`
 - `kirigami`, `qqc2-desktop-style`, `breeze-icons`
 - `layer-shell-qt` (KDE Plasma 6 Wayland; bu makinede 6.8.4 kurulu)
+- KF6 `KGlobalAccel` + Qt6DBus geliştirme dosyaları (KDE masaüstünde
+  `libKF6GlobalAccel.so` ve başlıkları; `Ctrl+Alt+U` global kısayolu için)
 - `gcc` / `g++`, `cmake`, `ninja`, `pkg-config`
 - `opencode` (test edilen: v2.6.7) + `opencode auth login`
 - `pipewire` (`pw-record`, `pw-play`, `wpctl`, `pw-record` süreçleri için)
@@ -139,10 +154,12 @@ cargo run -p usak-desktop
 ```
 
 Wayland oturumunda `QT_QUICK_CONTROLS_STYLE` ayarlı değilse `org.kde.desktop`
-kullanılır. "Ajanlar" sayfasından bir çalışma klasörüyle OpenCode oturumu
-açın; "Sohbet" sayfasında yazın veya mikrofon düğmesini basılı tutup Türkçe
-konuşun. Ajan yanıtı seslendirilir; "Sesi Durdur" yalnızca sesi keser,
-"Ajanı Durdur" turu iptal eder.
+kullanılır. Uygulama normal pencere açmaz; sağ kenarda karakter widget'ı
+belirir. Widget'a bir kez tıklayın (veya herhangi bir yerde Ctrl+Alt+U):
+dinleme başlar; Türkçe konuşup tekrar tıklayın (veya Ctrl+Alt+U): kayıt
+bitirilip transkript ajana gönderilir. Ajan yanıtı seslendirilir; "Sesi
+Durdur" yalnızca sesi keser, "Ajanı Durdur" turu iptal eder. Ayarlar/sohbet
+penceresi için widget'a sağ tıklayıp Ayarlar'ı seçin.
 
 ## Belgeler
 

@@ -324,3 +324,20 @@ fn speech_caption_event_uses_tagged_payload_and_round_trips() {
     let back: usak_ipc::EventPayload = serde_json::from_value(value).unwrap();
     assert_eq!(back, payload);
 }
+
+#[test]
+fn voice_listen_toggle_request_round_trips() {
+    let request = Request::with_version_and_id(
+        1,
+        RequestId::parse("req_toggle").unwrap(),
+        RequestBody::VoiceListenToggle {
+            conversation_id: "conv-1".to_string(),
+        },
+    );
+    let json = request.to_json().unwrap();
+    assert_eq!(
+        json,
+        r#"{"version":1,"request_id":"req_toggle","type":"voice.listen.toggle","payload":{"conversation_id":"conv-1"}}"#
+    );
+    assert_eq!(Request::from_json(&json).unwrap(), request);
+}

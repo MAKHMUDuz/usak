@@ -19,6 +19,7 @@ serde_json.workspace = true
 
 [build-dependencies]
 cxx-qt-build = { version = "0.10", features = ["link_qt_object_files"] }
+cc = "1.0"
 
 [dev-dependencies]
 tempfile.workspace = true

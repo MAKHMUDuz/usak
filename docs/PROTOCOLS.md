@@ -50,6 +50,7 @@ Hata kodları: `invalid_request`, `unsupported_version` (+`supported_version`),
 | `chat.cancel` | `{"conversation_id":"..."}` | `ack` |
 | `permission.respond` | `{"request_id":"...","option_id":"..."\|null}` | `ack` |
 | `voice.listen.start` | `{"conversation_id":"..."}` | `ack` |
+| `voice.listen.toggle` | `{"conversation_id":"..."}` | `ack` (kayıt yokken başlatır, varken bitirip gönderir) |
 | `voice.listen.stop` | — | `ack` |
 | `voice.listen.cancel` | — | `ack` |
 | `voice.audio.stop` | — | `ack` |
@@ -76,6 +77,11 @@ Hata kodları: `invalid_request`, `unsupported_version` (+`supported_version`),
 
 ### 3.2. Ses akışı
 
+- `voice.listen.toggle`: dikte mantığı; kayıt yoksa `voice.listen.start`
+  gibi başlatır, kayıt varsa `voice.listen.stop` gibi bitirir. Ajan yanıt
+  üretiyorsa veya önceki transkript hâlâ işleniyorsa `conflict` döner.
+  Widget tıklaması, `ConversationPage` mikrofonu ve global `Ctrl+Alt+U`
+  kısayolu bu isteği kullanır.
 - `voice.listen.start`: konuşma bellekte yüklü bir oturuma ait olmalı;
   yerel STT çalışma zamanı bulunmalı. Başlarken o an çalan ses kesilir
   (ajan iptal edilmez). `ack` kaydın başladığını söyler; ilerleme olaylarla
@@ -88,7 +94,11 @@ Hata kodları: `invalid_request`, `unsupported_version` (+`supported_version`),
   ajana gönderilmez: aktif tur varsa `session/cancel`, ses durdurulur,
   `VoiceStateChanged { state: "interrupted", detail: "Acil durdurma..." }`
   yayınlanır. Kısa yanlışlıkla tıklama (`< 0,25 sn`) kırmızı hata bırakmaz;
-  kayıt sessizce `idle` durumuna döner.
+  kayıt sessizce `idle` durumuna döner. Kayıt sırasında `EnergyVad` hiç
+  konuşma görmediyse (`saw_speech() == false`) STT'ye hiç gidilmez;
+  `TranscriptFailed { message: "Konuşma algılanamadı; tekrar deneyin." }` ve
+  `VoiceStateChanged error` yayınlanır (sessizlikte whisper hayali metin
+  üretip ajana göndermesin diye).
 - `voice.listen.cancel`: yalnızca kayıt sürerken etkilidir; etkin kayıt yoksa
   `ack.ok = false`.
 - `voice.audio.stop`: TTS kuyruğu/oynatma neslini geçersiz kılar; `ack`

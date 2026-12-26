@@ -8,7 +8,6 @@ Item {
 
     property QtObject workspace
     property bool showComposer: false
-    property bool pttHeld: false
 
     function parseJson(text, fallback) {
         try {
@@ -54,9 +53,8 @@ Item {
     readonly property bool ready: root.connected
                           && root.activeConversationId.length > 0
                           && !root.needsResume
-    // ÖNEMLİ: Dinleme sırasında düğme devre dışı BIRAKILMAZ. Qt Quick Controls
-    // basılı düğme devre dışı kalınca `canceled` yayar; bu da basılı tutmayı
-    // milisaniyeler içinde keserdi. Tekrar başlatma `pttHeld` ile engellenir.
+    // Dikte mantığı: ilk tıklama dinlemeyi başlatır, ikinci tıklama bitirip
+    // transkripti ajana gönderir. Dinleme sırasında düğme etkin kalır.
     readonly property bool pttEnabled: root.ready
                               && !root.agentBusy
                               && root.voiceState !== "transcribing"
@@ -95,7 +93,7 @@ Item {
         if (root.voiceState === "interrupted") {
             return "Durduruldu"
         }
-        return "Konuşmak için mikrofona basılı tutun"
+        return "Konuşmak için mikrofona tıklayın"
     }
 
     readonly property string statusDetail: {
@@ -111,7 +109,7 @@ Item {
             return "Önceki oturum diskte; konuşmaya devam etmek için sürdürün."
         }
         if (root.listening) {
-            return "Konuşun, cümleniz bitince parmağınızı kaldırın."
+            return "Konuşun; bitirmek ve göndermek için mikrofona tekrar tıklayın."
         }
         if (root.transcribing) {
             return "Sesiniz yazıya dökülüp ajana gönderiliyor…"
@@ -126,9 +124,9 @@ Item {
             return ""
         }
         if (root.voiceState === "interrupted") {
-            return "Yeniden konuşmak için mikrofona basılı tutun."
+            return "Yeniden konuşmak için mikrofona tıklayın."
         }
-        return "Basılı tut → Türkçe konuş → bırak"
+        return "Tıkla → Türkçe konuş → tekrar tıkla"
     }
 
     ColumnLayout {
@@ -536,28 +534,9 @@ Item {
                     }
                 }
 
-                onPressed: {
-                    if (root.workspace && root.pttEnabled && !root.pttHeld) {
-                        root.pttHeld = true
-                        root.workspace.voice_listen_start()
-                    }
-                }
-
-                onReleased: {
-                    if (root.pttHeld) {
-                        root.pttHeld = false
-                        if (root.workspace) {
-                            root.workspace.voice_listen_stop()
-                        }
-                    }
-                }
-
-                onCanceled: {
-                    if (root.pttHeld) {
-                        root.pttHeld = false
-                        if (root.workspace) {
-                            root.workspace.voice_listen_stop()
-                        }
+                onClicked: {
+                    if (root.workspace && root.pttEnabled) {
+                        root.workspace.voice_listen_toggle()
                     }
                 }
             }

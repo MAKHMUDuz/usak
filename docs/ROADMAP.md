@@ -52,13 +52,16 @@ Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 - [x] Deterministik sesli safeword (`dur dur dur`, `iptal et`, `stop`...): ajana göndermeden turu/sesi durdurur
 - [x] Sade büyük mikrofon arayüzü (halka/dalga animasyonu, konuşurken kıvılcımlar), otomatik oturum hazırlama, QML snake_case düzeltmesi
 - [x] PTT basılı tutma düzeltmesi (`listening` sırasında düğme etkin, `pttHeld` guard'ı)
+- [x] Dikte mantığı: tıklama/kısayol ile başlat-durdur-gönder (`voice.listen.toggle`), global `Ctrl+Alt+U` (KGlobalAccel), `--toggle-listen`
+- [x] Karakter durumu: `karakterler/` PNG'leri, çerçevesiz widget, duruma göre otomatik karakter seçimi (ADR 0010)
+- [x] Sessiz kayıt koruması: `EnergyVad.saw_speech()` false ise STT'ye göndermeme
 - [x] TTS ilk cümle atlama yarışı düzeltmesi (`generation_is_current`, regresyon testi + `"tamam"` E2E)
 - [ ] "Dur, dosyayı değiştirme" kesme senaryosu
 - [ ] Ajan hâlâ üretirken barge-in testi
-- [ ] Wayland arayüzünde gerçek fareyle basılı tutup bırakma ve ajan konuşurken kıvılcım görselinin manuel doğrulanması
+- [ ] Wayland arayüzünde gerçek fare tıklamasıyla toggle (dikte) ve ajan konuşurken kıvılcım görselinin manuel doğrulanması
 - [ ] TTS doğallığı: sentez/oynatma prefetch hattı (cümle arası boşluğu kaldır) + daha doğal Türkçe ses modeli araştırması
 - [x] KDE layer-shell yüzen widget: varsayılan açılış, sağ kenar `LayerOverlay`, sağ tık menüsü, gizli ayar/sohbet penceresi, Orb/Arch/Kuru Kafa/Mikrofon/özel görsel, canlı `SpeechCaption`, kalıcı widget ayarları (ADR 0009)
-- [ ] Widget'ta gerçek fareyle basılı tutma, sağ tık menüsü tıklaması ve ayarlar penceresini kapatma davranışının kullanıcı tarafından doğrulanması
+- [ ] Widget'ta gerçek fare tıklaması (toggle), sağ tık menüsü tıklaması ve ayarlar penceresini kapatma davranışının kullanıcı tarafından doğrulanması
 
 ## PHASE 5 — Multi-Agent Support `[ ]`
 

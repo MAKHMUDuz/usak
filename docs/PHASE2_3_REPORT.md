@@ -25,7 +25,7 @@ commit edilmemiştir. Push yapılmadı.
   0,333 sn; ajan yanıtı 1,96–2,96 sn; tek cümle TTS sentezi 0,62 sn;
   `session.create` 2,81 sn; `voice.audio.stop` ack 0,16 ms. 3 cümlelik
   yanıtın tüm seslendirmesi ~16 sn sürüyor (bilinen TTS darboğazı).
-- Test: `cargo test --workspace` **71 test, 0 başarısız**; clippy uyarısız;
+- Test: `cargo test --workspace` **72 test, 0 başarısız**; clippy uyarısız;
   offscreen QML yükleme + canlı daemon köprü bağlantısı doğrulandı.
 - **Açıkça yapılmayan/doğrulanmayan:** arayüzün Wayland'da tıklama/klavye/
   PTT ile manuel etkileşimi; gerçek OpenCode izin diyaloğu (izin isteği
@@ -106,7 +106,7 @@ commit edilmemiştir. Push yapılmadı.
 | whisper-server RSS / GPU belleği | ~156 MiB / 1605 MiB |
 | Piper Python tepe RSS | ~228 MiB |
 | Desktop RSS (offscreen software) | 91,1 MiB (Wayland yeni UI ölçülmedi) |
-| Test sonucu | 71 test, 0 başarısız; clippy uyarısız |
+| Test sonucu | 72 test, 0 başarısız; clippy uyarısız |
 
 Ayrıntı ve koşullar: `docs/PERFORMANCE.md`.
 

@@ -274,6 +274,10 @@ async fn dispatch(
             .voice_listen_start(conversation_id)
             .await
             .map(ResponsePayload::Ack),
+        RequestBody::VoiceListenToggle { conversation_id } => state
+            .voice_listen_toggle(conversation_id)
+            .await
+            .map(ResponsePayload::Ack),
         RequestBody::VoiceListenStop => Ok(ResponsePayload::Ack(state.voice_listen_stop())),
         RequestBody::VoiceListenCancel => Ok(ResponsePayload::Ack(state.voice_listen_cancel())),
         RequestBody::VoiceAudioStop => Ok(ResponsePayload::Ack(state.stop_audio_request_sync())),

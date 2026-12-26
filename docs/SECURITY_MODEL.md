@@ -60,7 +60,11 @@ değildir.
   yakalanır. Sağ tık menüsü pencere içinde çizilir. Widget ayarları
   `$XDG_CONFIG_HOME/USAK/usak-desktop.conf` dosyasında tutulur; gizli bilgi
   içermez. Özel görsel yolu kullanıcının seçtiği yerel dosyadan salt okunur
-  yüklenir.
+  yüklenir. `karakterler/` klasörü de yalnızca kullanıcı yerel dosyalarından
+  okunur; depoya eklenmez. Global `Ctrl+Alt+U` kısayolu KDE KGlobalAccel
+  üzerinden `usak-desktop --toggle-listen` yardımcısını çalıştırır; yardımcı
+  yalnızca kullanıcının daemon socket'ine bağlanıp `voice.listen.toggle`
+  ister. Sessiz kayıtlar VAD tarafından reddedilip STT'ye gönderilmez.
 
 ### Süreç yaşam döngüsü
 - SIGINT/SIGTERM: yeni bağlantı kabul edilmez, ses kaydı iptal, ses durdur,

@@ -118,3 +118,13 @@ kullanılmaz.
 Yeni Rust crate'i eklenmedi. Widget görselleri (`qml/assets/arch.svg`,
 `skull.svg`) USAK kaynağıdır; kullanıcı tarafından sağlanan özel görseller
 lisansına tabidir.
+
+
+## 6. Karakterler, KGlobalAccel ve toggle (ADR 0010)
+
+| Bileşen | Durum | Kullanım |
+|---|---|---|
+| `cc` (Cargo build-dependency) | Cargo ile çözülür (mevcut C++ derleme zinciri) | `native/global_shortcut.cpp` C++17 derlemesi |
+| KF6 `KGlobalAccel` (`libKF6GlobalAccel.so`, `/usr/include/KF6/KGlobalAccel`) | KDE Framework 6.33 kurulu; yeni paket kurulmadı | `usak_toggle_listen` global kısayolu (`Ctrl+Alt+U`) |
+| Qt6DBus (`libQt6DBus`) + Qt6Gui/Core başlıkları | Qt 6.12.1 ile kurulu | KGlobalAccel bağımlılığı/linki |
+| `karakterler/*.png` | Kullanıcı klasörü (depo dışında, `.gitignore`) | Durum karakterleri: normal, dusunuyorum, daha fazla dusunuyorum, bilmiyorum, bu ne laan, bu beni asar, nah yapamassin, siritmak, ok anlasildi, aslinda guzel fikrim var, fikrina kabullandim ama hic hos olmadi, cildirdim |

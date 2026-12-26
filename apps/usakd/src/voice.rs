@@ -294,6 +294,49 @@ impl DaemonState {
         })
     }
 
+    /// Dikte mantığında tek çağrı: kayıt yokken dinlemeyi başlatır, kayıt
+    /// varken bitirir; nihai transkript `run_capture` tarafından ajana
+    /// gönderilir. Global kısayol ve widget tıklaması bunu kullanır.
+    pub async fn voice_listen_toggle(
+        self: &Arc<Self>,
+        conversation_id: &str,
+    ) -> Result<AckPayload, IpcError> {
+        let (listening, state) = {
+            let voice = self
+                .voice
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            (voice.listening, voice.state.clone())
+        };
+        if listening {
+            return Ok(self.voice_listen_stop());
+        }
+        if matches!(state.as_str(), "transcribing" | "sending") {
+            return Err(IpcError::conflict(
+                "Ses hâlâ yazıya dökülüyor; lütfen bekleyin.".to_string(),
+            ));
+        }
+        let agent_busy = self
+            .conversation_index
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(conversation_id)
+            .and_then(|local| {
+                self.sessions
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .get(local)
+                    .map(|runtime| runtime.active_turn.is_some())
+            })
+            .unwrap_or(false);
+        if agent_busy {
+            return Err(IpcError::conflict(
+                "Ajan şu anda yanıt üretiyor; önce Ajanı Durdur'a basın.".to_string(),
+            ));
+        }
+        self.voice_listen_start(conversation_id).await
+    }
+
     pub fn voice_listen_stop(&self) -> AckPayload {
         let sender = self
             .voice
@@ -528,6 +571,16 @@ async fn run_capture(
             "Kayıt çok kısa; mikrofona basılı tutup konuşun.".to_string(),
         );
         state.set_voice_state("idle", None);
+        return;
+    }
+    if !vad.saw_speech() {
+        // Sessiz kayıtta whisper bazen hayali metin üretebilir; VAD hiç
+        // konuşma görmediyse STT'ye hiç göndermeden reddet.
+        state.finish_capture_failure(
+            &conversation_id,
+            &session_id,
+            "Konuşma algılanamadı; tekrar deneyin.".to_string(),
+        );
         return;
     }
     state.set_voice_state("transcribing", None);

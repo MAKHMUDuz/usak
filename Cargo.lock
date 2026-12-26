@@ -2021,6 +2021,7 @@ dependencies = [
 name = "usak-desktop"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "chrono",
  "cxx",
  "cxx-qt",

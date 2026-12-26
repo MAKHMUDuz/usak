@@ -25,6 +25,40 @@ const EVENT_READ_TIMEOUT: Duration = Duration::from_millis(800);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(180);
 const RECONNECT_DELAY: Duration = Duration::from_millis(500);
 
+/// Kullanıcının karakter PNG klasörünü bulur (USAK_CHARACTERS_DIR, XDG veri
+/// dizini, proje kökü `karakterler/`, çalışma dizini).
+fn discover_characters_dir() -> String {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(value) = std::env::var_os("USAK_CHARACTERS_DIR") {
+        if !value.is_empty() {
+            candidates.push(PathBuf::from(value));
+        }
+    }
+    if let Some(value) = std::env::var_os("XDG_DATA_HOME") {
+        candidates.push(PathBuf::from(value).join("usak").join("karakterler"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        candidates.push(home.join(".local/share/usak/karakterler"));
+        candidates.push(home.join(".config/usak/karakterler"));
+    }
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("karakterler"),
+    );
+    candidates.push(PathBuf::from("karakterler"));
+    for candidate in candidates {
+        if candidate.is_dir() {
+            if let Ok(canonical) = candidate.canonicalize() {
+                return canonical.to_string_lossy().into_owned();
+            }
+        }
+    }
+    String::new()
+}
+
 /// Otomatik oturum için varsayılan çalışma klasörü.
 fn default_workspace() -> String {
     std::env::var("USAK_DEFAULT_WORKSPACE")
@@ -63,6 +97,7 @@ pub mod ffi {
         #[qproperty(QString, speech_caption)]
         #[qproperty(QString, last_error)]
         #[qproperty(QString, default_workspace)]
+        #[qproperty(QString, characters_dir)]
         type WorkspaceBridge = super::WorkspaceBridgeRust;
 
         #[qinvokable]
@@ -104,6 +139,9 @@ pub mod ffi {
         fn voice_listen_start(self: Pin<&mut WorkspaceBridge>);
 
         #[qinvokable]
+        fn voice_listen_toggle(self: Pin<&mut WorkspaceBridge>);
+
+        #[qinvokable]
         fn voice_listen_stop(self: Pin<&mut WorkspaceBridge>);
 
         #[qinvokable]
@@ -140,6 +178,7 @@ pub struct WorkspaceBridgeRust {
     speech_caption: QString,
     last_error: QString,
     default_workspace: QString,
+    characters_dir: QString,
     runtime: Option<Arc<BridgeRuntime>>,
 }
 
@@ -176,6 +215,7 @@ enum Command {
         option_id: Option<String>,
     },
     VoiceStart,
+    VoiceToggle,
     VoiceStop,
     VoiceCancel,
     AudioStop,
@@ -231,6 +271,9 @@ impl ffi::WorkspaceBridge {
         }
         this.as_mut()
             .set_default_workspace(QString::from(default_workspace()));
+        let characters = discover_characters_dir();
+        tracing::debug!(characters_dir = %characters, "karakter klasörü keşfedildi");
+        this.as_mut().set_characters_dir(QString::from(characters));
 
         let paths = match UsakPaths::from_env() {
             Ok(paths) => paths,
@@ -339,6 +382,10 @@ impl ffi::WorkspaceBridge {
 
     pub fn voice_listen_start(self: std::pin::Pin<&mut Self>) {
         self.send_command(Command::VoiceStart);
+    }
+
+    pub fn voice_listen_toggle(self: std::pin::Pin<&mut Self>) {
+        self.send_command(Command::VoiceToggle);
     }
 
     pub fn voice_listen_stop(self: std::pin::Pin<&mut Self>) {
@@ -960,6 +1007,32 @@ impl Worker {
                 self.voice_transcript.clear();
                 self.voice_error.clear();
                 match self.request(RequestBody::VoiceListenStart { conversation_id }) {
+                    Ok(ResponsePayload::Ack(ack)) => {
+                        if !ack.ok {
+                            self.last_error = ack.message;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        self.voice_error = error.clone();
+                        self.last_error = error;
+                    }
+                }
+                self.push();
+            }
+            Command::VoiceToggle => {
+                self.last_error.clear();
+                let Some(conversation_id) = self.active_conversation_id.clone() else {
+                    self.last_error =
+                        "Sesli sohbet için önce bir oturum seçin veya sürdürün.".to_string();
+                    self.push();
+                    return;
+                };
+                if !self.voice_state.eq("listening") && self.voice_state != "transcribing" {
+                    self.voice_partial.clear();
+                    self.voice_error.clear();
+                }
+                match self.request(RequestBody::VoiceListenToggle { conversation_id }) {
                     Ok(ResponsePayload::Ack(ack)) => {
                         if !ack.ok {
                             self.last_error = ack.message;

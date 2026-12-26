@@ -176,13 +176,34 @@ Bunlar için sahte/boş crate yoktur.
     "transparent"`, `scope: "usak-widget"`, `wantsToBeOnActiveScreen:
     widgetSettings.activeScreen`. Kök pencere olmadığı için açılışta
     `widgetWindow.show()` açıkça çağrılır.
-- `WidgetView`: büyükçe nesne (`orb`/`arch`/`skull`/`mic`/özel görsel;
-  PNG/SVG/WebP/GIF; `reduceMotion`), dinlemede 3 genişleyen halka, konuşmada
-  parlama + 12 kıvılcım, altında 3 satırlık caption. Sol tık basılı tutma
-  `MouseArea` ile `voice_listen_start/stop` çağırır (`Controls.Button`
-  kullanılmaz; devre dışı kalınca `canceled` üretme tuzağı yoktur). Sağ tık
-  menüsü ayrı popup açmamak için pencere içinde çizilir: Ayarlar / Sohbeti
-  Aç / Çıkış (`Qt.quit()`).
+- `WidgetView`: büyükçe nesne. Varsayılan `characters` görünümü
+  `characters_dir` klasöründeki PNG'leri (`normal.png`, `dusunuyorum.png`,
+  `daha fazla dusunuyorum.png`, `bilmiyorum.png`, `bu ne laan.png`,
+  `bu beni asar.png`, `nah yapamassin.png`, `siritmak.png`,
+  `ok anlasildi.png`, `aslinda guzel fikrim var.png`,
+  `fikrina kabullandim ama hic hos olmadi.png`, `cildirdim.png`) durum
+  makinesine göre çizer; çerçeve/daire/arka plan yoktur. Klasör yoksa
+  `orb`/`arch`/`skull`/`mic`/özel görsel (PNG/SVG/WebP/GIF) kullanılabilir.
+  Dinlemede 3 genişleyen halka, konuşmada 12 kıvılcım; caption kutusuz,
+  kontur gölgeli düz metindir. Sol tık **dikte mantığıyla** toggle eder
+  (`voice_listen_toggle`; ilk tık başlat, ikinci tık bitir/gönder); sağ tık
+  menüsü pencere içinde çizilir: Ayarlar / Sohbeti Aç / Çıkış (`Qt.quit()`).
+  Karakter seçimi: hata → `bilmiyorum`/`bu ne laan`; ajan düşünüyor →
+  `dusunuyorum`, 3,5 sn veya araç çağrısında `daha fazla dusunuyorum`;
+  yanıt bitince son mesaj + araç sayısı üzerinden deterministik anahtar
+  kelime eşlemesi (öneri/fikir, ret, hata, onay, başarı, uzun/araç yoğun);
+  tepki 18 sn kalır. Ayrıntı: ADR 0010.
+- `characters_dir` `WorkspaceBridge` tarafından açılışta keşfedilir
+  (`USAK_CHARACTERS_DIR`, XDG veri dizini, proje kökü `karakterler/`, cwd).
+- **Global kısayol:** `native/global_shortcut.cpp` (KF6 `KGlobalAccel` +
+  `QAction`) `Ctrl+Alt+U` için `usak_toggle_listen` kaydeder; tetiklenince
+  Rust callback'i bir iş parçacığında `control::toggle_listen_from_env()`
+  çalıştırır. Bu fonksiyon daemon'a bağlanıp etkin oturumu bulur/gerekirse
+  sürdürür ve `voice.listen.toggle` gönderir. Aynı fonksiyon
+  `usak-desktop --toggle-listen` CLI moduyla da çalışır. Kullanıcı kısayolu
+  System Settings üzerinden değiştirebilir (KGlobalAccel Autoloading).
+- `ConversationPage` mikrofon düğmesi de basılı tutma yerine tıklama ile
+  `voice_listen_toggle` çağırır.
 - Caption kaynağı: bağlantı/oturum durumu, `voice_partial` (dinleme),
   `agentBusy` (düşünüyor), yeni `SpeechCaption` olayından gelen
   `speech_caption` (o an okunan cümle), hata. Ayarlar sayfasındaki
@@ -204,7 +225,7 @@ Bunlar için sahte/boş crate yoktur.
   başlığı/açıklaması, geçici transkript, bağlamsal düğmeler (Kaydı İptal Et,
   Sesi Durdur, Ajanı Durdur, Oturumu Sürdür, Klavyeyle Yaz) ve isteğe bağlı
   metin girişi. Tek tıklama kısa kayıt hatası göstermez, sessizce `idle`
-  döner; basılı tutma gerekir.
+  döner; tıklama toggle eder (ilk tık başlatır, ikinci tık bitirip gönderir).
 - `AgentPage`: OpenCode durumu, yetenek listesi (initialize yanıtından),
   auth yönlendirmesi, çalışma klasörüyle yeni oturum (isteğe bağlı), oturum
   listesi (Sohbette Aç / Sürdür / Kapat) ve resume/load farkı açıklaması.

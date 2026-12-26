@@ -8,8 +8,8 @@ ADR 0007, ADR 0008.
 ## 1. Bileşenler
 
 ```
-Kullanıcı PTT (basılı tut)
-   │ voice.listen.start / stop / cancel
+Kullanıcı tıklama veya Ctrl+Alt+U (toggle)
+   │ voice.listen.toggle / start / stop / cancel
    ▼
 usakd::voice
    ├─ PwCapture (pw-record 16 kHz mono s16le, stdout pipe)
@@ -41,7 +41,7 @@ kalıcıdır.
 
 Cihaz kopması: `pw-record` stdout'u kapanır veya okuma hatası verirse yakalama
 görevi `TranscriptFailed` + `VoiceStateChanged error` yayınlar ve tamponu
-bırakır. Yeni PTT tekrar dener.
+bırakır. Yeni tıklama/kısayol tekrar dener.
 
 ## 3. Yakalama, VAD ve tampon
 
@@ -54,15 +54,16 @@ bırakır. Yeni PTT tekrar dener.
   STT yalnızca konuşma görüldükten sonra ve en az 0,6 sn kayıt biriktiğinde
   başlatılır. Kısmi çıkarım devam ederken yenisini başlatmamak için tek uçuş
   (`partial_handle`) kullanılır; tamamlanınca `TranscriptPartial` yayınlanır.
-- PTT bırakılınca `voice.listen.stop` `StopFinalize` sinyali gönderir; yakalama
+- Kayıt durdurulunca (`voice.listen.stop` / toggle ikinci tık) `StopFinalize` sinyali gönderilir; yakalama
   döngüsü biter, `pw-record` SIGINT ile kapatılır, bekleyen kısmi çıkarım en
   fazla 5 sn beklenir. Kayıt < 0,25 sn ise "Kayıt çok kısa" hatası verilir.
 - `voice.listen.cancel` yalnızca etkin kayıt varken çalışır; `Cancel` sinyali
   kaydı transkripsiyona göndermeden bırakır ve durumu `idle` yapar. Etkin
   kayıt yokken `{ ok: false, message: "Etkin kayıt yok." }` döner.
-- PTT basılı tutulurken gönderim yoktur; yalnızca **nihai** transkript
-  otomatik olarak `submit_chat`'e gider. Kısmi metin yalnızca arayüzde
-  gösterilir.
+- Kayıt sürerken gönderim yoktur; yalnızca **nihai** transkript otomatik
+  olarak `submit_chat`'e gider. Kısmi metin yalnızca arayüzde gösterilir.
+  `EnergyVad.saw_speech()` false ise (sessiz kayıt) STT'ye hiç gidilmez;
+  "Konuşma algılanamadı" hatası verilir.
 
 ## 4. STT sağlayıcısı
 
@@ -194,6 +195,40 @@ Arayüzde PTT (yenilenen sade Sohbet sayfası):
   `needs_resume` durumunda görünür.
 - Kısa yanlışlıkla tıklama (`< 0,25 sn`) kırmızı hata ekranı bırakmaz; kayıt
   iptal edilip sessizce `idle` durumuna dönülür.
+
+### Karakterler, çerçevesiz widget ve dikte kısayolu (2026-12-26, ADR 0010)
+- Widget'ın varsayılan görünümü kullanıcının `karakterler/` klasöründeki
+  PNG'lerdir (`USAK_CHARACTERS_DIR` veya XDG/proje kökü keşfi); aynı pencere
+  boyutunda `artSize` içine çerçevesiz çizilir. Durum makinesi:
+  - `errorActive`: STT/kayıt hataları → `bilmiyorum.png`; diğer hatalar →
+    `bu ne laan.png`
+  - ajan düşünüyor/transkripsiyon → `dusunuyorum.png`; 3,5 sn aşılırsa veya
+    araç çağrısı görülürse `daha fazla dusunuyorum.png`
+  - dinleme → `normal.png`
+  - yanıt bitişi → son ajan mesajı + araç sayısına göre anahtar kelime
+    eşlemesi: `nah yapamassin`, `bu beni asar`, `aslinda guzel fikrim var`,
+    `fikrina kabullandim ama hic hos olmadi`, `cildirdim`, `siritmak`,
+    `ok anlasildi`, `bilmiyorum`; tepki 18 sn kalır.
+  - Karakter modunda dolu daire parlama gizlenir; halkalar/kıvılcımlar kalır.
+    Caption kutusu tamamen kaldırıldı: kontur gölgeli düz metin.
+- **Dikte mantığı:** Widget tıklaması ve Sohbet mikrofonu artık basılı tutma
+  değil; `voice_listen_toggle` çağırır. Yeni IPC `voice.listen.toggle`:
+  kayıt yokken başlatır, kayıt varken bitirir ve nihai transkripti otomatik
+  gönderir; ajan busy veya transkripsiyon sürerken `conflict` döner.
+- **Global `Ctrl+Alt+U`:** KF6 `KGlobalAccel`/`QAction` ile `usak-desktop`
+  bileşeninde `usak_toggle_listen` eylemi; KGlobalAccel callback'i
+  `usak-desktop --toggle-listen` ile aynı `control::toggle_listen_from_env()`
+  fonksiyonunu çağırır (daemon'a bağlan, etkin oturumu seç/sürdür, toggle).
+  Kısayol kullanıcı tarafından System Settings'ten değiştirilebilir.
+- **Sessiz kayıt koruması:** `EnergyVad.saw_speech()` false ise nihai kayıt
+  STT'ye gönderilmez; "Konuşma algılanamadı; tekrar deneyin." hatası verilir.
+  Canlı testte sessiz loopback kaydında whisper'ın hayali metin üretip
+  ajana gönderdiği görülmüş, bu kontrolle engellenmiştir.
+- Gerçek Wayland doğrulaması: `normal.png` başlangıç; `dusunuyorum.png`
+  düşünme; `bilmiyorum.png` sessiz kayıt hatası; `ok anlasildi.png` "tamam"
+  yanıtı; `Ctrl+Alt+U` ile `Mikrofon dinleniyor` / `Kayıt bitiriliyor`
+  geçişleri görüldü. Ekran görüntüleri: `char-idle`, `char-listening2`,
+  `char-thinking`, `char-silent`, `char-reply2`.
 
 ### Masaüstü widget'ı ve canlı caption (2026-12-26)
 - Uygulama açılışta yalnızca sağ kenardaki KDE layer-shell widget'ını açar

@@ -11,8 +11,10 @@ Item {
     property int artSize: 132
     property bool reduceMotion: false
 
-    property bool pttHeld: false
     property bool menuOpen: false
+    property string reactionFile: ""
+    property bool thinkingLong: false
+    property bool wasBusy: false
 
     signal openSettingsRequested()
     signal openConversationRequested()
@@ -49,8 +51,11 @@ Item {
     readonly property string voiceError: root.workspace ? root.workspace.voice_error : ""
     readonly property string playbackState: root.workspace ? root.workspace.playback_state : "idle"
     readonly property string speechCaption: root.workspace ? root.workspace.speech_caption : ""
+    readonly property string charactersDir: root.workspace ? root.workspace.characters_dir : ""
+    readonly property var messages: parseJson(root.workspace ? root.workspace.messages_json : "", [])
+    readonly property var tools: parseJson(root.workspace ? root.workspace.tools_json : "", [])
 
-    readonly property string appearance: root.widgetSettings ? root.widgetSettings.appearance : "orb"
+    readonly property string appearance: root.widgetSettings ? root.widgetSettings.appearance : "characters"
     readonly property string customImage: root.widgetSettings ? root.widgetSettings.customImage : ""
     readonly property bool showCaption: root.widgetSettings ? root.widgetSettings.showCaption : true
 
@@ -68,12 +73,14 @@ Item {
                               && !root.agentBusy
                               && root.voiceState !== "transcribing"
                               && root.voiceState !== "sending"
+    readonly property string errorText: root.voiceError.length > 0 ? root.voiceError : root.lastError
     readonly property bool errorActive: root.connected
                                 && root.activeConversationId.length > 0
-                                && (root.voiceState === "error"
-                                    || (root.voiceError.length > 0 && !root.listening
-                                        && root.voiceState !== "interrupted"))
-    readonly property string errorText: root.voiceError.length > 0 ? root.voiceError : root.lastError
+                                && root.errorText.length > 0
+                                && !root.listening && !root.transcribing && !root.agentBusy
+                                && root.voiceState !== "interrupted"
+    readonly property bool usingCharacters: root.appearance === "characters"
+                                            && root.charactersDir.length > 0
     readonly property bool captionActive: root.listening || root.transcribing || root.agentBusy
                                           || root.speaking || root.errorActive
                                           || !root.connected || !root.ready
@@ -91,7 +98,9 @@ Item {
             return root.errorText
         }
         if (root.voiceState === "listening") {
-            return root.voicePartial.length > 0 ? root.voicePartial : "Dinliyorum…"
+            return root.voicePartial.length > 0
+                    ? root.voicePartial
+                    : "Dinliyorum… tekrar tıkla → gönder"
         }
         if (root.transcribing) {
             return "Yazıya dökülüyor…"
@@ -108,7 +117,149 @@ Item {
         if (root.needsResume) {
             return "Oturumu sürdürmek için sağ tık → Ayarlar"
         }
-        return "Basılı tut → konuş"
+        return "Konuşmak için tıkla"
+    }
+
+    function characterUrl(name) {
+        if (!root.charactersDir || !name) {
+            return ""
+        }
+        return "file://" + encodeURI(root.charactersDir + "/" + name)
+    }
+
+    function errorCharacterFile() {
+        const e = (root.errorText || "").toLowerCase()
+        if (e.indexOf("konuşma algılanamadı") >= 0
+                || e.indexOf("kayıt çok kısa") >= 0
+                || e.indexOf("transkript") >= 0
+                || e.indexOf("stt") >= 0) {
+            return "bilmiyorum.png"
+        }
+        return "bu ne laan.png"
+    }
+
+    function reactionForReply(text, toolCount) {
+        const t = (text || "").toLowerCase()
+        if (!t.trim()) {
+            return "bilmiyorum.png"
+        }
+        if (/(yapamam|yapamazsın|mümkün değil|cannot|can't|not possible|erişemiyorum|yetkim yok|izin verilmedi)/.test(t)) {
+            return "nah yapamassin.png"
+        }
+        if (/(çok büyük|çok uzun|limit|zaman aşımı|başarısız|hata|üzgünüm|kapsam dışı|desteklenmiyor)/.test(t)) {
+            return "bu beni asar.png"
+        }
+        if (/(öneri|öneririm|fikir|alternatif|plan|şöyle yapabiliriz|suggest|idea)/.test(t)) {
+            return "aslinda guzel fikrim var.png"
+        }
+        if (/(katılmıyorum|yanlış|eksik|ancak|ne yazık ki|maalesef|kabul ediyorum)/.test(t)) {
+            return "fikrina kabullandim ama hic hos olmadi.png"
+        }
+        if (toolCount >= 3 || t.length > 900) {
+            return "cildirdim.png"
+        }
+        if (/(merhaba|selam|teşekkür|harika|mükemmel|süper|başard|tamamlandı|hoş geldin|kolay gelsin|great|nice|welcome|happy)/.test(t)) {
+            return "siritmak.png"
+        }
+        if (/(tamam|anladım|peki|evet|hayır|tabii|ok|okey)/.test(t) || t.length <= 40) {
+            return "ok anlasildi.png"
+        }
+        return "siritmak.png"
+    }
+
+    function evaluateReaction() {
+        let lastText = ""
+        for (let i = root.messages.length - 1; i >= 0; i--) {
+            const message = root.messages[i]
+            if (message.role === "agent" && message.complete && message.text.length > 0) {
+                lastText = message.text
+                break
+            }
+        }
+        root.reactionFile = root.reactionForReply(lastText, root.tools.length)
+        reactionTimer.restart()
+    }
+
+    readonly property string characterFile: {
+        if (!root.usingCharacters) {
+            return ""
+        }
+        if (root.errorActive) {
+            return root.errorCharacterFile()
+        }
+        if (root.agentBusy) {
+            return root.thinkingLong ? "daha fazla dusunuyorum.png" : "dusunuyorum.png"
+        }
+        if (root.transcribing) {
+            return "dusunuyorum.png"
+        }
+        if (root.listening) {
+            return "normal.png"
+        }
+        if (root.speaking) {
+            return root.reactionFile.length > 0 ? root.reactionFile : "siritmak.png"
+        }
+        if (root.reactionFile.length > 0) {
+            return root.reactionFile
+        }
+        return "normal.png"
+    }
+
+    onAgentBusyChanged: {
+        if (root.agentBusy) {
+            root.wasBusy = true
+            root.thinkingLong = false
+            root.reactionFile = ""
+            reactionTimer.stop()
+            thinkingTimer.restart()
+        } else {
+            thinkingTimer.stop()
+            root.thinkingLong = false
+            if (root.wasBusy) {
+                root.wasBusy = false
+                root.evaluateReaction()
+            }
+        }
+    }
+
+    onListeningChanged: {
+        if (root.listening) {
+            root.reactionFile = ""
+            root.thinkingLong = false
+            thinkingTimer.stop()
+            reactionTimer.stop()
+        }
+    }
+
+    onToolsChanged: {
+        if (root.agentBusy && root.tools.length > 0) {
+            root.thinkingLong = true
+        }
+    }
+
+    onErrorTextChanged: {
+        if (root.errorText.length > 0) {
+            root.reactionFile = ""
+            reactionTimer.stop()
+        }
+    }
+
+    Timer {
+        id: thinkingTimer
+        interval: 3500
+        repeat: false
+        onTriggered: {
+            if (root.agentBusy || root.transcribing) {
+                root.thinkingLong = true
+            }
+        }
+    }
+
+    Timer {
+        id: reactionTimer
+        interval: 18000
+        repeat: false
+        onTriggered: root.reactionFile = ""
     }
 
     Item {
@@ -194,7 +345,7 @@ Item {
         // Konuşma parlaması
         Rectangle {
             id: speakHalo
-            visible: root.speaking
+            visible: root.speaking && !root.usingCharacters
             width: root.artSize * 1.28
             height: width
             radius: width / 2
@@ -314,10 +465,40 @@ Item {
             x: artStage.cx - width / 2
             y: artStage.cy - height / 2
 
+            Item {
+                id: characterHost
+                anchors.fill: parent
+                visible: root.usingCharacters
+                property string desiredSource: root.characterUrl(root.characterFile)
+                property string fallbackSource: root.characterUrl("normal.png")
+                property bool useFallback: false
+                onDesiredSourceChanged: useFallback = false
+
+                Image {
+                    anchors.fill: parent
+                    source: characterHost.useFallback ? characterHost.fallbackSource : characterHost.desiredSource
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    mipmap: true
+                    onStatusChanged: {
+                        if (status === Image.Error
+                                && characterHost.desiredSource.length > 0
+                                && source.toString() !== characterHost.fallbackSource) {
+                            characterHost.useFallback = true
+                        }
+                    }
+                }
+            }
+
             Loader {
                 anchors.fill: parent
+                visible: !root.usingCharacters
                 sourceComponent: {
                     switch (root.appearance) {
+                    case "characters":
+                        return orbComponent
                     case "arch":
                         return archComponent
                     case "skull":
@@ -340,63 +521,39 @@ Item {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-            onPressed: function (mouse) {
+            onClicked: function (mouse) {
                 if (mouse.button === Qt.RightButton) {
                     root.menuOpen = !root.menuOpen
                     return
                 }
                 if (mouse.button === Qt.LeftButton) {
                     root.menuOpen = false
-                    if (root.pttEnabled && !root.pttHeld) {
-                        root.pttHeld = true
-                        if (root.workspace) {
-                            root.workspace.voice_listen_start()
-                        }
-                    }
-                }
-            }
-
-            onReleased: function (mouse) {
-                if (mouse.button === Qt.LeftButton && root.pttHeld) {
-                    root.pttHeld = false
-                    if (root.workspace) {
-                        root.workspace.voice_listen_stop()
-                    }
-                }
-            }
-
-            onCanceled: {
-                if (root.pttHeld) {
-                    root.pttHeld = false
-                    if (root.workspace) {
-                        root.workspace.voice_listen_stop()
+                    if (root.workspace && root.pttEnabled) {
+                        root.workspace.voice_listen_toggle()
                     }
                 }
             }
         }
     }
 
-    Rectangle {
+    Item {
         id: captionBox
         visible: root.showCaption && root.captionText.length > 0
         anchors.horizontalCenter: parent.horizontalCenter
         y: artStage.y + artStage.height + 2
         width: Math.min(parent.width - 14, Math.max(190, root.artSize + 96))
         height: 68
-        radius: 14
-        color: "#e612141c"
-        border.width: 1
-        border.color: root.errorActive ? "#ccff7b7b"
-                              : root.captionActive ? "#55ffffff" : "#22ffffff"
-        opacity: root.captionActive ? 1.0 : 0.78
+        opacity: root.captionActive ? 1.0 : 0.82
 
-        Controls.Label {
+        Text {
             anchors.fill: parent
-            anchors.margins: 8
+            anchors.margins: 2
             text: root.captionText
-            color: root.errorActive ? "#ff9a9a" : "#f4f6fb"
+            color: root.errorActive ? "#ff9a9a" : "#ffffff"
+            style: Text.Outline
+            styleColor: "#cc000000"
             font.pixelSize: root.artSize >= 150 ? 13 : 12
-            font.bold: root.voiceState === "listening" || root.speaking
+            font.bold: root.voiceState === "listening" || root.speaking || root.errorActive
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
