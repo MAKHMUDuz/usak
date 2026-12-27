@@ -173,7 +173,9 @@ Bunlar için sahte/boş crate yoktur.
     `layer: LayerOverlay`, `anchors: AnchorRight | (AnchorTop/Bottom veya
     orta)`, `exclusionZone: -1`, `margins`, `keyboardInteractivity:
     KeyboardInteractivityNone`, `activateOnShow: false`, `color:
-    "transparent"`, `scope: "usak-widget"`, `wantsToBeOnActiveScreen:
+    "transparent"`, `scope: "dock"` (KWin'de `WindowType::Dock`; Glass
+    efekti dock pencerelerine blur çerçevesi çizmez, `layer: Overlay`
+    sayesinde widget diğer pencerelerin üstünde kalır), `wantsToBeOnActiveScreen:
     widgetSettings.activeScreen`. Kök pencere olmadığı için açılışta
     `widgetWindow.show()` açıkça çağrılır.
 - `WidgetView`: büyükçe nesne. Varsayılan `characters` görünümü
@@ -195,6 +197,13 @@ Bunlar için sahte/boş crate yoktur.
   tepki 18 sn kalır. Ayrıntı: ADR 0010.
 - `characters_dir` `WorkspaceBridge` tarafından açılışta keşfedilir
   (`USAK_CHARACTERS_DIR`, XDG veri dizini, proje kökü `karakterler/`, cwd).
+  Aynı taramada `native/character_trim.cpp` (`QImage`) her PNG'nin saydam
+  olmayan içerik sınır kutusunu ölçer ve `character_metrics_json` olarak
+  QML'e verilir. `WidgetView` `sourceClipRect` ile bu kutuyu kırpar ve tüm
+  karakterleri `targetHeight = min(artSize, (width - 12) / 1.85)` yüksekliğine
+  ölçekler; en geniş karakter (`bu beni asar`, 1.83) bile pencereye sığar,
+  tüm karakterler aynı görsel boyuttadır. Ölçüsü olmayan yeni dosyalar eski
+  `PreserveAspectFit` yedeğine düşer.
 - **Global kısayol:** `native/global_shortcut.cpp` (KF6 `KGlobalAccel` +
   `QAction`) `Ctrl+Alt+U` için `usak_toggle_listen` kaydeder; tetiklenince
   Rust callback'i bir iş parçacığında `control::toggle_listen_from_env()`
@@ -210,9 +219,10 @@ Bunlar için sahte/boş crate yoktur.
   "Masaüstü widget'ı" kartı presetleri, özel dosya seçiciyi, boyutu, sağ
   boşluğu, dikey konumu, etkin ekran takibini, caption ve hareket azaltmayı
   canlı değiştirir.
-- KWin 6.8 layer-shell yüzeylerine buzlu cam arka planı uygular; orb/caption
-  arkası hafif bulanık görünür. Pencere dikdörtgeninin şeffaf kısımları da
-  fare girişini yakalar (input region maskesi yok).
+- KWin 6.8 + kullanıcının Glass efekti (`BlurNonMatching=true`) tüm
+  pencerelere blur uygular; `scope: "dock"` bu çerçeveyi kaldırır (bkz. ADR
+  0010 ek notu). Pencere dikdörtgeninin şeffaf kısımları fare girişini
+  yakalar (input region maskesi yok).
 
 ### QML sayfaları (ayarlar/sohbet penceresi)
 - Pencere widget menüsünden açıldığında ilk sayfa `ConversationPage`'dir

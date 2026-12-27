@@ -5,6 +5,7 @@
 //! olarak Qt ana iş parçacığına aktarır. QML yalnızca sunum yapar; ajan/ses
 //! mantığı daemon'dadır.
 
+use std::ffi::{c_char, c_int, CString};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -59,6 +60,67 @@ fn discover_characters_dir() -> String {
     String::new()
 }
 
+extern "C" {
+    /// Karakter PNG'sinin saydam olmayan içerik sınır kutusunu kaynak piksel
+    /// koordinatlarında döndürür (native/character_trim.cpp, Qt QImage).
+    fn usak_image_trim_rect(
+        path: *const c_char,
+        x: *mut c_int,
+        y: *mut c_int,
+        width: *mut c_int,
+        height: *mut c_int,
+    ) -> c_int;
+}
+
+/// Karakter klasöründeki PNG'lerin kırpılmış içerik dikdörtgenlerini JSON
+/// nesnesi olarak döndürür: `{"normal.png":{"x":47,"y":24,"w":640,"h":726}}`.
+/// QML bu ölçülerle her karakteri eşit görsel yüksekliğe ölçekler; böylece
+/// farklı piksel boyutu, en-boy oranı ve saydam boşluklar boyut zıplaması
+/// oluşturmaz.
+fn character_trim_metrics(dir: &str) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return serde_json::Value::Object(map);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let is_png = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));
+        if !is_png {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Ok(c_path) = CString::new(path.to_string_lossy().as_bytes()) else {
+            continue;
+        };
+        let (mut x, mut y, mut width, mut height) = (0, 0, 0, 0);
+        // SAFETY: c_path NUL sonlandırmalı ve yaşam süresi çağrı boyunca yeterli;
+        // çıkış işaretçileri geçerli ve ayrı değişkenlerdir.
+        let ok = unsafe {
+            usak_image_trim_rect(c_path.as_ptr(), &mut x, &mut y, &mut width, &mut height)
+        };
+        if ok != 0 && width > 0 && height > 0 {
+            map.insert(
+                name.to_string(),
+                serde_json::json!({
+                    "x": x,
+                    "y": y,
+                    "w": width,
+                    "h": height,
+                }),
+            );
+        }
+    }
+    serde_json::Value::Object(map)
+}
+
 /// Otomatik oturum için varsayılan çalışma klasörü.
 fn default_workspace() -> String {
     std::env::var("USAK_DEFAULT_WORKSPACE")
@@ -98,6 +160,7 @@ pub mod ffi {
         #[qproperty(QString, last_error)]
         #[qproperty(QString, default_workspace)]
         #[qproperty(QString, characters_dir)]
+        #[qproperty(QString, character_metrics_json)]
         type WorkspaceBridge = super::WorkspaceBridgeRust;
 
         #[qinvokable]
@@ -179,6 +242,7 @@ pub struct WorkspaceBridgeRust {
     last_error: QString,
     default_workspace: QString,
     characters_dir: QString,
+    character_metrics_json: QString,
     runtime: Option<Arc<BridgeRuntime>>,
 }
 
@@ -272,8 +336,19 @@ impl ffi::WorkspaceBridge {
         this.as_mut()
             .set_default_workspace(QString::from(default_workspace()));
         let characters = discover_characters_dir();
-        tracing::debug!(characters_dir = %characters, "karakter klasörü keşfedildi");
+        let metrics = if characters.is_empty() {
+            serde_json::Value::Object(serde_json::Map::new())
+        } else {
+            character_trim_metrics(&characters)
+        };
+        tracing::debug!(
+            characters_dir = %characters,
+            metrics = metrics.as_object().map_or(0, serde_json::Map::len),
+            "karakter klasörü keşfedildi"
+        );
         this.as_mut().set_characters_dir(QString::from(characters));
+        this.as_mut()
+            .set_character_metrics_json(QString::from(metrics.to_string()));
 
         let paths = match UsakPaths::from_env() {
             Ok(paths) => paths,
@@ -935,6 +1010,10 @@ impl Worker {
             }
             Command::Send { text } => {
                 self.last_error.clear();
+                // Önceki sessiz kayıt/STT hatası yeni mesaj gönderilince bayat
+                // kalmasın; aksi halde tepki karakteri hata karakteriyle ezilir.
+                self.voice_error.clear();
+                self.speech_caption.clear();
                 let text = text.trim().to_string();
                 if text.is_empty() {
                     return;
@@ -1267,8 +1346,14 @@ impl Worker {
                     self.voice_partial.clear();
                     self.speech_caption.clear();
                 }
-                self.voice_state = state;
-                self.voice_error = detail.unwrap_or_default();
+                self.voice_state = state.clone();
+                // `detail` yalnızca hata/kesinti ayrıntısıdır; diğer durumlarda
+                // önceki hata metnini taşısa bile temizlenir.
+                self.voice_error = if state == "error" || state == "interrupted" {
+                    detail.unwrap_or_default()
+                } else {
+                    String::new()
+                };
             }
             EventPayload::TranscriptPartial { text } => {
                 self.voice_partial = text;

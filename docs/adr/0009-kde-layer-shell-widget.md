@@ -27,7 +27,8 @@ gerekmedi.
      `layer: LayerOverlay`, `anchors: AnchorRight | (üst/alt/orta)`,
      `exclusionZone: -1`, `margins`, `keyboardInteractivity:
      KeyboardInteractivityNone`, `activateOnShow: false`, `scope:
-     "usak-widget"`, `color: "transparent"`. `wantsToBeOnActiveScreen`
+     "dock"` (2026-12-27'de `"usak-widget"` yerine; ADR 0010 ek notu),
+     `color: "transparent"`. `wantsToBeOnActiveScreen`
      ayardan gelir. Root pencere olmadığı için `widgetWindow.show()`
      `Component.onCompleted` içinde açıkça çağrılır.
 - Widget `WidgetView.qml` bileşenidir: `MouseArea` ile sol tık basılı tut →
@@ -57,11 +58,12 @@ gerekmedi.
   "Masaüstü widget'ı" kartı preset düğmeleri, özel dosya seçici
   (`QtQuick.Dialogs.FileDialog`), boyut/dikey konum ComboBox'ları, margin
   Slider'ı ve onay kutularını içerir; değişiklikler canlı uygulanır.
-- **KWin 6.8 gözlemi:** Layer-shell yüzeylerinin arkasına KWin tarafından
-  buzlu cam (blur) arka planı uygulanıyor; widget dikdörtgeni içinde arka
-  plan hafifçe bulanıklaşıp aydınlanıyor. Bu, orb/caption çevresinde doğal
-  bir cam panel görünümü verir; kapatmak için sistem/KWin ayarı değiştirmek
-  gerekir ve bu yapılmadı.
+- **KWin 6.8 gözlemi (güncelleme 2026-12-27):** Layer-shell yüzeyinin
+  arkasına KWin Glass efekti buzlu cam uyguluyordu. Bu, `scope:
+  "usak-widget"` iken dikdörtgen bir cam panel oluşturuyordu. `scope:
+  "dock"` yapılarak widget `WindowType::Dock` olarak sınıflandırılıp Glass
+  blur bölgesinden hariç tutuldu; sistem/KWin ayarı değiştirilmeden çerçeve
+  tamamen kaldırıldı. Ayrıntı: ADR 0010 ek notu.
 
 ## Sonuçlar
 - Uygulama yalnızca widget ile açılır; görev çubuğunda pencere yoktur.

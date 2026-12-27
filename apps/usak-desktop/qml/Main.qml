@@ -100,7 +100,11 @@ Item {
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
         LayerShell.Window.activateOnShow: false
         LayerShell.Window.wantsToBeOnActiveScreen: widgetSettings.activeScreen
-        LayerShell.Window.scope: "usak-widget"
+        // KWin Glass efekti (`BlurNonMatching=true`) tüm pencerelere arkaya cam
+        // çizer; KWin'in layer-shell scope eşlemesinde "dock" WindowType::Dock
+        // olduğu için blur bölgesi hariç tutulur. `layer: Overlay` korunduğundan
+        // widget diğer pencerelerin üstünde kalır. Sistem ayarı değiştirilmez.
+        LayerShell.Window.scope: "dock"
 
         WidgetView {
             id: widgetView

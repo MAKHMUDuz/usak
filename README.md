@@ -38,7 +38,8 @@ Tamamlanan ve gerçek süreçlerle doğrulanan kapsam:
     olarak açılır. **Varsayılan görünüm `Karakterler`**: proje kökündeki
     `karakterler/` klasöründeki PNG'ler (veya `USAK_CHARACTERS_DIR` / XDG veri
     dizini) aynı widget boyutunda, **çerçevesiz/arka plansız** gösterilir.
-    Duruma göre otomatik değişir: `normal` → `dusunuyorum` (3,5 sn sonra veya
+    Saydam kenar boşlukları kırpılıp tüm karakterler aynı görsel yüksekliğe
+    ölçeklenir (boyut zıplaması olmaz). Duruma göre otomatik değişir: `normal` → `dusunuyorum` (3,5 sn sonra veya
     araç çağrısında `daha fazla dusunuyorum`) → yanıt içeriğine göre uygun
     tepki (`siritmak`, `ok anlasildi`, `aslinda guzel fikrim var`,
     `nah yapamassin`, `bu beni asar`, `cildirdim`, …) veya hatalarda
@@ -65,9 +66,10 @@ Tamamlanan ve gerçek süreçlerle doğrulanan kapsam:
     yeni oturum, oturum listesi); **Ayarlar** (widget görünümü + PipeWire
     mikrofon/hoparlör seçimi, cihaz yenileme, salt okunur socket bilgisi).
     Klavye kısayolları (pencere odaktayken): Ctrl+1..4.
-  - Widget için KWin 6.8 layer-shell arka planına buzlu cam (blur) uygular;
-    pencere dikdörtgeni içindeki şeffaf alanlar fare girişini yakalar (input
-    region maskesi yok).
+  - Widget, KWin Glass efekti (`BlurNonMatching=true`) altında bile
+    `scope: "dock"` + `layer: Overlay` sayesinde cam çerçeve/blur olmadan
+    tamamen şeffaf çizilir (sistem ayarı değiştirilmez). Pencere dikdörtgeni
+    içindeki şeffaf alanlar fare girişini yakalar (input region maskesi yok).
 
 ### Açıkça doğrulanmayanlar
 

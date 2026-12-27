@@ -5,6 +5,7 @@ fn compile_global_shortcut() {
     build
         .cpp(true)
         .file("native/global_shortcut.cpp")
+        .file("native/character_trim.cpp")
         .flag_if_supported("-std=c++17")
         .flag("-fPIC")
         .define("QT_GUI_LIB", None)
@@ -23,6 +24,7 @@ fn compile_global_shortcut() {
     println!("cargo:rustc-link-lib=KF6GlobalAccel");
     println!("cargo:rustc-link-lib=Qt6DBus");
     println!("cargo:rerun-if-changed=native/global_shortcut.cpp");
+    println!("cargo:rerun-if-changed=native/character_trim.cpp");
 }
 
 fn main() {

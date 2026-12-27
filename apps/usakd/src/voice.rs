@@ -71,11 +71,14 @@ impl DaemonState {
             voice.state = state.to_string();
             if let Some(detail) = &detail {
                 voice.error = Some(detail.clone());
-            }
-            if matches!(state, "idle" | "listening") {
+            } else if state != "error" && state != "interrupted" {
+                // Önceki hata (ör. sessiz kayıt reddi) yeni bir aşamaya
+                // (agent_speaking, sending, idle...) taşınmamalı; istemci
+                // aksi halde bayat hata metnini gösterip tepkiyi siliyor.
                 voice.error = None;
             }
-            let event_detail = detail.or_else(|| voice.error.clone());
+            // Hata ayrıntısı yalnızca hata/kesinti durumlarında yayınlanır.
+            let event_detail = detail;
             let conversation_id = voice.conversation_id.clone();
             (changed, conversation_id, event_detail)
         };

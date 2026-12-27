@@ -61,9 +61,9 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
   ekran görüntüsü "Dinliyorum… tekrar tıkla → gönder" + halkaları gösterdi.
   `--toggle-listen` CLI yolu aynı `control::toggle_listen_from_env()`
   fonksiyonunu çağırır.
-- KWin `glass` efekti (kullanıcı ayarı) layer-shell yüzeyinin arkasına hafif
-  buzlu cam uygular; widget'ın kendi çerçevesi değildir, masaüstü efekti
-  değiştirilmedi.
+- KWin `glass` efekti (`BlurNonMatching=true`) tüm pencerelere blur uygular;
+  **2026-12-27'de `scope: "dock"` ile widget bu çerçeveden çıkarıldı** (bkz.
+  aşağıdaki bölüm). Masaüstü efekti ayarı değiştirilmedi.
 - **Manuel doğrulanmayan:** gerçek fare tıklamasıyla toggle (QML onClicked ve
   daemon toggle ayrı ayrı test edildi), gerçek sağ tık menüsü tıklaması,
   System Settings'te kısayolu değiştirme, gerçek insan sesiyle Turkish
@@ -99,7 +99,28 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
 - **Ayarlar dosyası:** `XDG_CONFIG_HOME/USAK/usak-desktop.conf` `[widget]`
   bölümüyle oluştu; varsayılanlar ve değişiklikler okundu.
 - KWin 6.8 layer-shell yüzeyine buzlu cam (blur) arka planı uyguluyor;
-  şeffaf pencere içinde arka plan hafif bulanık görünüyor (tasarım notu).
+  şeffaf pencere içinde arka plan hafif bulanık görünüyor (tasarım notu;
+  2026-12-27'de `scope: "dock"` ile giderildi).
+
+### Çerçevesiz widget ve eşit karakter boyutu — 2026-12-27
+
+- **KWin Glass çerçevesi:** Aynı masaüstü arka planı üzerinde kontrollü
+  önce/sonra ekran görüntüleri alındı: `scope: "usak-widget"` iken widget
+  dikdörtgeninde bulanık cam panel; `scope: "dock"` + `layer: Overlay` ile
+  aynı konumda arka plan tamamen ham/şeffaf, karakter ve kontur gölgeli yazı
+  dışında hiçbir çerçeve yok. Sistem/KWin ayarına dokunulmadı.
+  `WAYLAND_DEBUG` çıktısında `get_layer_surface(..., 3, "dock")` görüldü.
+- **Eşit boyut:** `character_metrics_json` 12 PNG için içerik sınır kutusu
+  üretti (`metrics=12`). Arka plan farkı üzerinden piksel ölçümü:
+  `normal` 114×130, `bilmiyorum` (geniş 1.5 oran) 195×130, `ok anlasildi`
+  (saydam kenarlı) 150×130 — üçünün de görsel yüksekliği **130 px**.
+- **Bayat hata düzeltmesi:** Sessiz kayıt → `bilmiyorum.png`; ardından
+  `"tamam"` yanıtı → TTS bittiğinde `ok anlasildi.png` doğru seçildi (önce
+  `agent_speaking` olayındaki bayat hata metni tepkiyi siliyordu; daemon ve
+  köprü düzeltildi, canlı doğrulandı).
+- **Manuel doğrulanmayan:** Yeni `scope: "dock"` ile widget'ın normal bir
+  pencerenin üzerinde kalması gerçek fareyle ayrıca denenmedi; `layer:
+  Overlay` değişmedi (`belongsToLayer` OverlayLayer).
 
 ### Arayüz (Milestone 1) doğrulaması — 2026-12-26
 

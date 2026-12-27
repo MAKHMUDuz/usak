@@ -73,6 +73,13 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
   STT'ye gitmez. Gerçek Wayland ekran görüntüleriyle `normal`,
   `dusunuyorum`, `bilmiyorum`, `ok anlasildi` doğrulandı; global kısayol
   gerçek daemon üzerinde çalıştı.
+- **Çerçevesizlik + eşit boyut (2026-12-27):** Widget `scope: "dock"` ile
+  KWin Glass cam çerçevesinden çıkarıldı (`LayerOverlay` korundu, sistem
+  ayarı değişmedi). `native/character_trim.cpp` (`QImage`) ile 12 PNG'nin
+  saydam kenarları ölçülüp `character_metrics_json` QML'e verildi; tüm
+  karakterler aynı görsel yükseklikte (ölçülen: normal 114×130, bilmiyorum
+  195×130, ok anlasildi 150×130). Daemon `VoiceStateChanged.detail` bayat
+  hata taşıma hatası ve tepki seçimi zamanlaması düzeltildi.
 - **Arayüz:** Yeni sade Sohbet sayfası gerçek Wayland penceresinde açıldı;
   otomatik oturum, `connected=true`, `Dinliyorum…` durumu, animasyon ve
   kısmi transkript görüldü. Ancak **gerçek fareyle basılı tutma**, ajan

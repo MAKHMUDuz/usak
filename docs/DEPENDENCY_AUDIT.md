@@ -126,5 +126,5 @@ lisansına tabidir.
 |---|---|---|
 | `cc` (Cargo build-dependency) | Cargo ile çözülür (mevcut C++ derleme zinciri) | `native/global_shortcut.cpp` C++17 derlemesi |
 | KF6 `KGlobalAccel` (`libKF6GlobalAccel.so`, `/usr/include/KF6/KGlobalAccel`) | KDE Framework 6.33 kurulu; yeni paket kurulmadı | `usak_toggle_listen` global kısayolu (`Ctrl+Alt+U`) |
-| Qt6DBus (`libQt6DBus`) + Qt6Gui/Core başlıkları | Qt 6.12.1 ile kurulu | KGlobalAccel bağımlılığı/linki |
+| Qt6DBus (`libQt6DBus`) + Qt6Gui/Core başlıkları | Qt 6.12.1 ile kurulu | KGlobalAccel bağımlılığı/linki; `native/character_trim.cpp` için `QImage` (QtGui) |
 | `karakterler/*.png` | Kullanıcı klasörü (depo dışında, `.gitignore`) | Durum karakterleri: normal, dusunuyorum, daha fazla dusunuyorum, bilmiyorum, bu ne laan, bu beni asar, nah yapamassin, siritmak, ok anlasildi, aslinda guzel fikrim var, fikrina kabullandim ama hic hos olmadi, cildirdim |

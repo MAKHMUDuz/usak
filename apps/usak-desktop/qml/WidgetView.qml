@@ -13,6 +13,7 @@ Item {
 
     property bool menuOpen: false
     property string reactionFile: ""
+    property string lastReactionMessageId: ""
     property bool thinkingLong: false
     property bool wasBusy: false
 
@@ -52,6 +53,7 @@ Item {
     readonly property string playbackState: root.workspace ? root.workspace.playback_state : "idle"
     readonly property string speechCaption: root.workspace ? root.workspace.speech_caption : ""
     readonly property string charactersDir: root.workspace ? root.workspace.characters_dir : ""
+    readonly property var characterMetrics: parseJson(root.workspace ? root.workspace.character_metrics_json : "", {})
     readonly property var messages: parseJson(root.workspace ? root.workspace.messages_json : "", [])
     readonly property var tools: parseJson(root.workspace ? root.workspace.tools_json : "", [])
 
@@ -78,6 +80,7 @@ Item {
                                 && root.activeConversationId.length > 0
                                 && root.errorText.length > 0
                                 && !root.listening && !root.transcribing && !root.agentBusy
+                                && !root.speaking
                                 && root.voiceState !== "interrupted"
     readonly property bool usingCharacters: root.appearance === "characters"
                                             && root.charactersDir.length > 0
@@ -167,16 +170,29 @@ Item {
         return "siritmak.png"
     }
 
-    function evaluateReaction() {
-        let lastText = ""
-        for (let i = root.messages.length - 1; i >= 0; i--) {
-            const message = root.messages[i]
-            if (message.role === "agent" && message.complete && message.text.length > 0) {
-                lastText = message.text
-                break
-            }
+    function latestReplyMessage() {
+        if (root.messages.length === 0) {
+            return null
         }
-        root.reactionFile = root.reactionForReply(lastText, root.tools.length)
+        const last = root.messages[root.messages.length - 1]
+        if (last.role === "agent" && last.complete && last.text.length > 0) {
+            return last
+        }
+        return null
+    }
+
+    function evaluateReaction() {
+        if (root.errorActive) {
+            root.reactionFile = ""
+            return
+        }
+        const message = root.latestReplyMessage()
+        if (!message) {
+            root.reactionFile = ""
+            return
+        }
+        root.lastReactionMessageId = message.id
+        root.reactionFile = root.reactionForReply(message.text, root.tools.length)
         reactionTimer.restart()
     }
 
@@ -219,6 +235,20 @@ Item {
                 root.wasBusy = false
                 root.evaluateReaction()
             }
+        }
+    }
+
+    // Hızlı yanıtlarda ajan "busy" durumu tek karede görülmeyebilir; tepki
+    // karakteri mesaj tamamlandığında da kimliğe göre bir kez seçilir.
+    onMessagesChanged: {
+        if (root.listening || root.transcribing || root.agentBusy || root.errorActive) {
+            return
+        }
+        const message = root.latestReplyMessage()
+        if (message && message.id !== root.lastReactionMessageId) {
+            root.lastReactionMessageId = message.id
+            root.reactionFile = root.reactionForReply(message.text, root.tools.length)
+            reactionTimer.restart()
         }
     }
 
@@ -469,14 +499,64 @@ Item {
                 id: characterHost
                 anchors.fill: parent
                 visible: root.usingCharacters
-                property string desiredSource: root.characterUrl(root.characterFile)
-                property string fallbackSource: root.characterUrl("normal.png")
                 property bool useFallback: false
+                readonly property string effectiveFile: useFallback ? "normal.png" : root.characterFile
+                readonly property string desiredSource: root.characterUrl(root.characterFile)
+                readonly property string effectiveSource: useFallback
+                                                    ? root.characterUrl("normal.png")
+                                                    : desiredSource
+                property var metrics: root.characterMetrics[effectiveFile] || null
+                // En geniş karakter (bu beni asar, 1.83) pencereye sığarken
+                // tüm karakterler aynı görsel yükseklikte çizilir.
+                readonly property real maxContentRatio: 1.85
+                readonly property real targetHeight: Math.min(root.artSize,
+                        Math.max(48, (root.width - 12) / maxContentRatio))
+                readonly property real contentRatio: {
+                    if (metrics && metrics.w > 0 && metrics.h > 0) {
+                        return metrics.w / metrics.h
+                    }
+                    if (fullImage.implicitHeight > 0) {
+                        return fullImage.implicitWidth / fullImage.implicitHeight
+                    }
+                    return 1
+                }
+                readonly property real contentWidth: Math.min(root.width - 6, targetHeight * contentRatio)
                 onDesiredSourceChanged: useFallback = false
 
+                // Ölçülen (saydam kenarları kırpılmış) PNG'ler: kaynak dikdörtgeni
+                // kırpılır ve içerik eşit yüksekliğe ölçeklenir.
                 Image {
+                    id: clippedImage
+                    visible: characterHost.metrics !== null
+                    anchors.centerIn: parent
+                    width: characterHost.contentWidth
+                    height: characterHost.targetHeight
+                    source: characterHost.metrics !== null ? characterHost.effectiveSource : ""
+                    sourceClipRect: characterHost.metrics !== null
+                                    ? Qt.rect(characterHost.metrics.x, characterHost.metrics.y,
+                                              characterHost.metrics.w, characterHost.metrics.h)
+                                    : Qt.rect(0, 0, 0, 0)
+                    fillMode: Image.Stretch
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    mipmap: true
+                    onStatusChanged: {
+                        if (status === Image.Error
+                                && characterHost.effectiveSource.length > 0
+                                && !characterHost.useFallback) {
+                            characterHost.useFallback = true
+                        }
+                    }
+                }
+
+                // Ölçüsü bilinmeyen (yeni eklenen/okunamayan) görseller için yedek:
+                // kare kutuya sığdırılır.
+                Image {
+                    id: fullImage
+                    visible: characterHost.metrics === null
                     anchors.fill: parent
-                    source: characterHost.useFallback ? characterHost.fallbackSource : characterHost.desiredSource
+                    source: characterHost.metrics === null ? characterHost.effectiveSource : ""
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: true
@@ -484,8 +564,8 @@ Item {
                     mipmap: true
                     onStatusChanged: {
                         if (status === Image.Error
-                                && characterHost.desiredSource.length > 0
-                                && source.toString() !== characterHost.fallbackSource) {
+                                && characterHost.effectiveSource.length > 0
+                                && !characterHost.useFallback) {
                             characterHost.useFallback = true
                         }
                     }

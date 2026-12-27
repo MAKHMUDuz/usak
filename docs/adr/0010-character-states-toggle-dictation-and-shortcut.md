@@ -83,9 +83,39 @@ olmadi`, `cildirdim`). İstekler:
 - Global kısayol KGlobalAccel bileşeni olarak kaydoldu ve `ydotool` ile
   `Ctrl+Alt+U` gönderilerek dinleme başlatma/durdurma gerçek daemon üzerinde
   doğrulandı.
-- KWin'in kullanıcıdaki `glass` masaüstü efekti (`BlurNonMatching=true`)
-  layer-shell yüzeyinin arkasına buzlu cam uygulamaya devam eder; bu
-  widget'ın kendi çizdiği bir çerçeve değildir ve masaüstü efekti ayarı
-  değiştirilmeden kaldırılamaz. Widget dikdörtgeni içi fare girişini yakalar.
+- Widget dikdörtgeni içi fare girişini yakalar.
 - Karakter görselleri kullanıcının `karakterler/` klasöründedir; depoya
   eklenmez. Eksik dosya `normal.png`'ye, o da yoksa `orb` görünümüne düşer.
+
+## Ek (2026-12-27) — Tamamen çerçevesiz widget ve eşit karakter boyutu
+
+- **KWin Glass çerçevesi kaldırıldı (`scope: "dock"`):** KWin'in kurulu
+  `kwin-effects-glass-git` (`BlurNonMatching=true`) efekti blur bölgesini
+  `updateBlurRegion` içinde `WindowType::Dock` pencereleri için üretmiyor.
+  KWin'in layer-shell scope eşlemesi `"dock"` → `WindowType::Dock`
+  yaptığından widget scope'u `"usak-widget"` yerine `"dock"` yapıldı;
+  `LayerShell.Window.layer: LayerOverlay` korunduğu için widget diğer
+  pencerelerin üstünde kalır. Sistem paketi/KWin ayarı değiştirilmedi.
+  Gerçek Wayland'da aynı arka plan üzerinde önce/sonra ekran görüntüleri:
+  `usak-widget` iken dikdörtgen bulanık cam panel vardı; `dock` ile arka
+  plan ham ve widget tamamen şeffaf.
+- **Eşit karakter boyutu:** Karakter PNG'leri farklı çözünürlük, en-boy oranı
+  ve saydam kenar boşluğuna sahip. `native/character_trim.cpp` (Qt `QImage`,
+  alpha > 8 sınır kutusu) her PNG için `character_metrics_json`
+  (`{"normal.png":{"x":47,"y":24,"w":640,"h":726}, ...}`) üretir.
+  `WidgetView` `Image.sourceClipRect` ile bu kutuya kırpar; tüm karakterler
+  `targetHeight = min(artSize, (widgetWidth - 12) / 1.85)` yüksekliğine
+  ölçeklenir, genişlik içerik oranından gelir. Ölçüsü olmayan dosyalar
+  `PreserveAspectFit` yedeğine düşer. Gerçek ekran görüntüsü ölçümü:
+  `normal` 114×130, `bilmiyorum` 195×130, `ok anlasildi` 150×130 — görsel
+  yükseklikler tamamen eşit.
+- **Bayat hata ayrıntısı düzeltmesi:** `DaemonState::set_voice_state`,
+  `agent_speaking`/`idle` gibi hata olmayan durumlara önceki `voice.error`
+  metnini `VoiceStateChanged.detail` olarak taşıyordu; bu, yeni yanıtın tepki
+  karakterini (`ok anlasildi`) anında siliyordu. Artık `detail` yalnızca
+  `error`/`interrupted` durumlarında yayınlanır; `WorkspaceBridge` de diğer
+  durumlarda `voice_error` alanını temizler. Ayrıca hızlı yanıtlarda tepki
+  seçimi `onMessagesChanged` ile tamamlanan son mesaj kimliğine göre de
+  yapılır; `Command::Send` önceki `voice_error`/`speech_caption` alanlarını
+  temizler. Canlı testte sessiz kayıt hatası → `bilmiyorum.png` → yeni
+  `"tamam"` yanıtı → `ok anlasildi.png` geçişi doğrulandı.

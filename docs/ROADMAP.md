@@ -55,6 +55,7 @@ Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 - [x] Dikte mantığı: tıklama/kısayol ile başlat-durdur-gönder (`voice.listen.toggle`), global `Ctrl+Alt+U` (KGlobalAccel), `--toggle-listen`
 - [x] Karakter durumu: `karakterler/` PNG'leri, çerçevesiz widget, duruma göre otomatik karakter seçimi (ADR 0010)
 - [x] Sessiz kayıt koruması: `EnergyVad.saw_speech()` false ise STT'ye göndermeme
+- [x] Tamamen çerçevesiz karakter widget'ı (`scope: "dock"` + `LayerOverlay`; KWin Glass blur'u hariç) ve tüm karakterlerde eşit görsel yükseklik (QImage trim + `character_metrics_json`)
 - [x] TTS ilk cümle atlama yarışı düzeltmesi (`generation_is_current`, regresyon testi + `"tamam"` E2E)
 - [ ] "Dur, dosyayı değiştirme" kesme senaryosu
 - [ ] Ajan hâlâ üretirken barge-in testi
