@@ -80,8 +80,8 @@ async fn unload(&self) -> Result<(), SttError>;
 
 - Çalışma zamanı keşfi sırası: `USAK_WHISPER_SERVER` / `USAK_WHISPER_MODEL`
   ortam değişkenleri; yoksa Dikte kullanıcı kurulumu:
-  - `/home/mahmud/.local/share/dikte/bin/whisper/v1.9.3/whisper-bin-ubuntu-vulkan-x64/whisper-server`
-  - `/home/mahmud/.local/share/dikte/models/whisper/ggml-large-v3-q5_0.bin` (≈1,08 GB)
+  - `$HOME/.local/share/dikte/bin/whisper/<sürüm>/whisper-server`
+  - `$HOME/.local/share/dikte/models/whisper/ggml-large-v3-q5_0.bin` (≈1,08 GB)
 - İlk transkripsiyonda `127.0.0.1` üzerinde serbest bir port seçilir, süreç
   `--model ... --host 127.0.0.1 --port <p> -l tr -t 4` ile başlatılır; TCP
   hazır olana kadar beklenir. Başlatma `ensure_started` ile serileştirilir.

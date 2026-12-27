@@ -40,7 +40,7 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
 ### Karakterler, çerçevesiz widget, toggle ve global kısayol (ADR 0010)
 
 - `karakterler/` klasörü çalışma zamanında keşfedildi
-  (`characters_dir=/home/mahmud/Projects/usak/karakterler`); varsayılan görünüm
+  (`characters_dir=$HOME/Projects/usak/karakterler`, depo dışı yerel klasör); varsayılan görünüm
   `characters` ile widget gerçek Wayland ekran görüntüsünde `normal.png`
   karakterini çerçevesiz, kontur gölgeli "Konuşmak için tıkla" yazısıyla
   gösterdi. Eski orb çemberi/kenarlık ve koyu caption kutusu yok.
@@ -130,7 +130,7 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
   Tüm QML adları düzeltildi; `AgentPage`, `SettingsPage`, `ConversationPage`
   offscreen yüklemede hatasız açıldı.
 - **Otomatik oturum:** Yeni `USAK_DB_PATH` ile açılışta `WorkspaceBridge`
-  `otomatik OpenCode oturumu oluşturuluyor cwd=/home/mahmud` logladı;
+  `otomatik OpenCode oturumu oluşturuluyor` logladı;
   mevcut DB ile açılışta `disk oturumu otomatik sürdürülüyor` ve
   `connected=true sessions=1` görüldü. Kullanıcı önce Ajanlar sayfasına
   gitmek zorunda değil.
@@ -183,8 +183,8 @@ dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
 
 ```bash
 env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  USAK_LOG=debug XDG_RUNTIME_DIR=/run/user/1000 \
-  USAK_SOCKET=/run/user/1000/usak/usak-e2e.sock \
+  USAK_LOG=debug XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+  USAK_SOCKET="$XDG_RUNTIME_DIR/usak/usak-e2e.sock" \
   timeout 5 ./target/debug/usak-desktop
 ```
 
@@ -202,8 +202,8 @@ env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 
 ## 4. Gerçek uçtan uca doğrulamalar (IPC düzeyi, gerçek süreçler)
 
-Bu testler `/tmp/opencode/usak-e2e` altında geçici Python istemcileriyle
-çalıştırıldı (depoya eklenmedi); daemon geçici `USAK_DB_PATH` ve socket ile
+Bu testler geçici bir dizindeki Python istemcileriyle çalıştırıldı (depoya
+eklenmedi); daemon geçici `USAK_DB_PATH` ve socket ile
 başlatıldı, mevcut kullanıcı süreçlerine dokunulmadı. Ses testi için
 PipeWire ayarları değiştirilmedi; yalnızca test süresince geçici bir
 `pw-loopback` sanal cihaz çifti oluşturulup kapatıldı.

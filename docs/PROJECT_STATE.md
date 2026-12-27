@@ -1,8 +1,12 @@
 # USAK — PROJECT STATE
 
+Bu belge güncel proje durumunun tekil özet kaynağıdır. `PHASE2_3_REPORT.md`
+tamamlanan fazların doğrulama kanıtlarını tarihsel kayıt olarak tutar; güncel
+durum değiştikçe bu dosya güncellenir.
+
 **Son tamamlanan faz:** PHASE 2 (OpenCode ACP v1) + PHASE 3 (yerel Türkçe ses)
 **Tarih:** 2026-12-26
-**Proje dizini:** `/home/mahmud/Projects/usak` (git deposu, `main` dalı; son
+**Proje dizini:** `$HOME/Projects/usak` (git deposu, `main` dalı; son
 commit `68c66bc` eski JARVIS adıyla; rename + cursor düzeltmesi + PHASE 2/3
 değişiklikleri çalışma ağacında **commit edilmemiş/untracked**)
 **Genel durum:** PHASE 2 ve PHASE 3 işlevsel olarak çalışıyor ve gerçek

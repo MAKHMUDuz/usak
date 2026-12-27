@@ -10,8 +10,8 @@ yapılabilen bir sağlayıcı gerekir. Kurulu eski `piper` 1.2 ikilisi
 
 ## Karar
 - `piper1-gpl` Python paketi (`piper_tts` 1.9.2 wheel) ve
-  `tr_TR-dfki-medium.onnx` ses modeli kullanıcı alanına (`/tmp/opencode`
-  üzerinden indirilip `~/.local/share/usak/` altına açılarak) kuruldu.
+  `tr_TR-dfki-medium.onnx` ses modeli kullanıcı alanına geçici bir indirme
+  dizininden alınıp `$HOME/.local/share/usak/` altına açılarak kuruldu.
 - USAK bu bileşenleri **bağlamaz, yeniden dağıtmaz veya depoya koymaz**;
   daemon yalnızca kullanıcının ortamındaki `python3 -m piper_tts` komutunu
   ayrı süreç olarak çalıştırır. Model yolu `USAK_PIPER_MODEL`, Python

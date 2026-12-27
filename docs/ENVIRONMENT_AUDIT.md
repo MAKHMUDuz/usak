@@ -6,9 +6,9 @@
 **Denetim tarihi:** 2026-12-26 (UTC+kullanıcı oturumu)
 **Yöntem:** Salt okunur komutlar; paket kurulumu, servis değişikliği, sudo veya
 kullanıcı dosyası silme yapılmadı.
-**Proje konumu:** `/home/mahmud/Projects/usak` (yeni oluşturuldu, git deposu
-`main` dalı ile başlatıldı). Çalışma dizini `/home/mahmud` bir git deposu
-değildi; mevcut `Projects/melyar` ve `Projects/muzenext` projelerine dokunulmadı.
+**Proje konumu:** `$HOME/Projects/usak` (yeni oluşturuldu, git deposu
+`main` dalı ile başlatıldı). Üst çalışma dizini bir git deposu değildi; diğer
+proje klasörlerine dokunulmadı.
 
 ## 1. Donanım ve çekirdek
 
@@ -28,9 +28,9 @@ değildi; mevcut `Projects/melyar` ve `Projects/muzenext` projelerine dokunulmad
 | Oturum türü | Wayland (`XDG_SESSION_TYPE=wayland`) | ortam |
 | Masaüstü | KDE Plasma 6.8.4 (`XDG_CURRENT_DESKTOP=KDE`) | `plasmashell --version` |
 | Pencere yöneticisi | KWin 6.8.4, Wayland (`WAYLAND_DISPLAY=wayland-1`) | `kwin_wayland --version` |
-| Kullanıcı | `mahmud`, uid 1000, `wheel` grubu | `id` |
-| Runtime dizini | `/run/user/1000` (`XDG_RUNTIME_DIR`) | ortam |
-| DBus | `unix:path=/run/user/1000/bus` | ortam |
+| Kullanıcı | Yerel kullanıcı hesabı | `id` |
+| Runtime dizini | `$XDG_RUNTIME_DIR` | ortam |
+| DBus | `$XDG_RUNTIME_DIR/bus` | ortam |
 
 ## 3. Rust ve derleme araçları
 
@@ -72,8 +72,8 @@ timeout ile beklenen `rc=124`).
 |---|---|
 | PipeWire | 1.6.12 (kullanıcı servisleri `pipewire`, `pipewire-pulse`, `wireplumber` aktif) |
 | WirePlumber | 0.5.21 |
-| Varsayılan sink | HyperX Cloud III Analog Stereo (`wpctl status`) |
-| Varsayılan source | HyperX Cloud III Mono |
+| Varsayılan sink | Varsayılan analog çıkış (`wpctl status`) |
+| Varsayılan source | Varsayılan mikrofon girişi |
 | Ek kaynaklar | Built-in Analog/Digital mikrofon, HD Webcam |
 | libpipewire | pkg-config 1.6.12 |
 | Echo-cancel filtresi | `wpctl status` çıktısında **yok** (PHASE 3'te ayrıca değerlendirilecek) |
@@ -85,7 +85,7 @@ PHASE 1'de ses yakalama/oynatma kodu yoktur; yalnızca ortam envanteri alınmı�
 | Araç | Yol / sürüm | Durum |
 |---|---|---|
 | OpenCode | `/usr/bin/opencode`, `opencode v2.6.7` | kurulu |
-| Codex | `/home/mahmud/.local/bin/codex`, `codex-cli 0.179.0` | kurulu |
+| Codex | `$HOME/.local/bin/codex`, `codex-cli 0.179.0` | kurulu |
 | Claude Code | — | **eksik** |
 | Gemini CLI | — | **eksik** |
 | `acp` komutu | OpenCode üzerinden `opencode acp` (PHASE 2'de doğrulanacak) | henüz test edilmedi |
@@ -114,7 +114,7 @@ Bu ajanlar PHASE 1 kapsamında çalıştırılmadı veya bağlanmadı.
 
 ## 9. Güvenlik gözlemleri
 
-- Kullanıcı runtime dizini `/run/user/1000` oturum açıldığında oluşturulmuş ve
+- Kullanıcı runtime dizini `$XDG_RUNTIME_DIR` oturum açıldığında oluşturulmuş ve
   yalnızca kullanıcıya ait (`drwx------`). USAK socket'i
   `$XDG_RUNTIME_DIR/usak/usakd.sock` altında 0700 dizin / 0600 socket ile
   tutulacak; ağ portu açılmayacak.

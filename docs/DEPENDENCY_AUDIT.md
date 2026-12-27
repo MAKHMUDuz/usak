@@ -85,16 +85,16 @@ Kesin sürümler `Cargo.lock` dosyasındadır. Bildirim aralıkları:
 ### Kullanıcı alanı ses çalışma zamanları (sistem paketi değil)
 | Bileşen | Yol / sürüm | Kaynak | Lisans / not |
 |---|---|---|---|
-| Piper Python paketi | `~/.local/share/usak/tts-pydeps` (`piper_tts 1.9.2`, `onnxruntime 1.32.0 cp314`, `numpy 2.5.5`, `pathvalidate 3.3.1`) | PyPI wheel'leri `/tmp/opencode/piper-dl` üzerinden indirilip açıldı | `piper-tts` **GPL-3.0-or-later**; ayrı süreçte çağrılır, USAK'a bağlanmaz/dağıtılmaz (ADR 0008) |
+| Piper Python paketi | `$HOME/.local/share/usak/tts-pydeps` (`piper_tts 1.9.2`, `onnxruntime 1.32.0 cp314`, `numpy 2.5.5`, `pathvalidate 3.3.1`) | PyPI wheel'leri geçici bir indirme dizininden alındı | `piper-tts` **GPL-3.0-or-later**; ayrı süreçte çağrılır, USAK'a bağlanmaz/dağıtılmaz (ADR 0008) |
 | Türkçe Piper modeli | `~/.local/share/usak/models/tts/piper/tr_TR-dfki-medium.onnx` (+`.json`, ~61 MB) | Kullanıcı alanı indirmesi | **CC BY-NC-SA 4.0** — ticari kullanıma uygun değil |
-| whisper-server (Vulkan) | `/home/mahmud/.local/share/dikte/bin/whisper/v1.9.3/whisper-bin-ubuntu-vulkan-x64/whisper-server` | Dikte kullanıcı kurulumu (mevcut) | whisper.cpp ekosistemi; USAK deposuna dahil değil |
-| Whisper modeli | `/home/mahmud/.local/share/dikte/models/whisper/ggml-large-v3-q5_0.bin` (~1,08 GB) | Dikte kullanıcı kurulumu (mevcut) | Model lisansı/kaynağı Dikte kurulumuna tabidir; USAK deposuna dahil değil |
+| whisper-server (Vulkan) | `$HOME/.local/share/dikte/bin/whisper/<sürüm>/whisper-server` | Dikte kullanıcı kurulumu | whisper.cpp ekosistemi; USAK deposuna dahil değil |
+| Whisper modeli | `$HOME/.local/share/dikte/models/whisper/ggml-large-v3-q5_0.bin` (~1,08 GB) | Dikte kullanıcı kurulumu | Model lisansı/kaynağı Dikte kurulumuna tabidir; USAK deposuna dahil değil |
 | PipeWire CLI | `pw-record`, `pw-play`, `wpctl`, `pw-loopback` (PipeWire 1.6.12) | Sistemde kurulu `pipewire` paketi | Test sırasında `pw-loopback` geçici süreç olarak kullanıldı |
 | Python 3 + modül | `python3 -m piper_tts` | Sistem Python 3 | Piper süreç başlatıcı |
 
 Kurulan sistem paketi yoktur; `sudo` kullanılmadı; PipeWire/KDE ayarları
-değiştirilmedi. `/tmp/opencode/usak-e2e` geçici test verileri (DB, loglar,
-test WAV'ı, Python scriptleri) depo dışındadır. Eski `piper1.2` ikilisi
+değiştirilmedi. Geçici test verileri (DB, loglar, test WAV'ı, Python
+scriptleri) depo dışındadır. Eski `piper1.2` ikilisi
 `~/.local/share/usak/models/tts/piper/piper` modelle uyumsuz olduğu için
 kullanılmaz.
 

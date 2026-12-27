@@ -1,5 +1,8 @@
 # USAK — PHASE 2 + PHASE 3 Final Raporu
 
+Bu rapor PHASE 2 ve PHASE 3 tamamlandığındaki doğrulama kanıtlarının tarihsel
+kaydını tutar. Güncel durum için `PROJECT_STATE.md` esas alınmalıdır.
+
 **Tarih:** 2026-12-26
 **Kapsam:** PHASE 2 (OpenCode ACP v1 entegrasyonu) ve PHASE 3 (yerel Türkçe
 sesli konuşma altyapısı), gerçek uçtan uca sesli ajan akışı dahil.
@@ -129,7 +132,7 @@ Ayrıntı ve koşullar: `docs/PERFORMANCE.md`.
 5. **Barge-in:** oynatma sırasında `voice.audio.stop` → anında `interrupted`,
    ajan iptal edilmedi (`stop_reason: end_turn`); sonraki 2 sn'de yeniden
    oynatma yok.
-6. **Fiziksel mikrofon:** varsayılan HyperX mikrofonu 1,8 sn kaydetti; gerçek
+6. **Fiziksel mikrofon:** varsayılan mikrofon 1,8 sn kaydetti; gerçek
    whisper akışı 0,628 sn'de nihai transkript döndürdü (ortam konuşması;
    test sonunda otomatik gönderilen tur iptal edildi, ses durduruldu).
    **Milestone 1 eki:** Gerçek Wayland penceresinde yeni Sohbet sayfası

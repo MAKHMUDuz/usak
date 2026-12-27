@@ -3,7 +3,7 @@
 **Durum:** PHASE 2 (OpenCode ACP) ve PHASE 3 (yerel ses) sonrası uygulanan
 kontroller ve açık sınırlar.
 **Varsayım:** Tek kullanıcılı yerel masaüstü oturumu; tüm süreçler aynı
-kullanıcı (`mahmud`, uid 1000) altında çalışır. Ürün Release Gate'e hazır
+yerel kullanıcı hesabı altında çalışır. Ürün Release Gate'e hazır
 değildir.
 
 ## 1. Uygulanan kontroller
