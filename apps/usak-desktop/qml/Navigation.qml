@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Rectangle {
     id: root
+
+    UsakTheme { id: theme }
 
     property string currentPage: "overview"
     signal pageRequested(string page)
@@ -16,33 +17,33 @@ Rectangle {
         { id: "settings", title: "Ayarlar", icon: "settings-configure" }
     ]
 
-    color: Kirigami.Theme.alternateBackgroundColor
+    color: theme.alternateBackgroundColor
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
+        anchors.margins: theme.smallSpacing
+        spacing: theme.smallSpacing
 
         Controls.Label {
             text: "USAK"
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             font.bold: true
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.7
+            font.pointSize: Qt.application.font.pointSize * 1.7
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
-            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: theme.smallSpacing
+            Layout.topMargin: theme.smallSpacing
         }
 
         Controls.Label {
             text: "Yerel masaüstü ajan istemcisi"
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
-            Layout.rightMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: theme.smallSpacing
+            Layout.rightMargin: theme.smallSpacing
         }
 
-        Kirigami.Separator {
+        Rectangle { Layout.preferredHeight: 1; color: theme.borderColor;
             Layout.fillWidth: true
         }
 
@@ -59,7 +60,7 @@ Rectangle {
                 highlighted: selected
                 font.bold: selected
                 Layout.fillWidth: true
-                Layout.minimumHeight: Kirigami.Units.gridUnit * 2.4
+                Layout.minimumHeight: theme.gridUnit * 2.4
                 onClicked: root.pageRequested(modelData.id)
             }
         }
@@ -70,12 +71,12 @@ Rectangle {
 
         Controls.Label {
             text: "Sürüm 0.1.0 · PHASE 2+3"
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
-            Layout.rightMargin: Kirigami.Units.smallSpacing
-            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            Layout.leftMargin: theme.smallSpacing
+            Layout.rightMargin: theme.smallSpacing
+            Layout.bottomMargin: theme.smallSpacing
         }
     }
 }

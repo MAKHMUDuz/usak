@@ -78,8 +78,10 @@ Hata kodları: `invalid_request`, `unsupported_version` (+`supported_version`),
 ### 3.2. Ses akışı
 
 - `voice.listen.toggle`: dikte mantığı; kayıt yoksa `voice.listen.start`
-  gibi başlatır, kayıt varsa `voice.listen.stop` gibi bitirir. Ajan yanıt
-  üretiyorsa veya önceki transkript hâlâ işleniyorsa `conflict` döner.
+  gibi başlatır, kayıt varsa `voice.listen.stop` gibi bitirir. Önceki
+  transkript hâlâ işleniyorsa `conflict` döner. Ajan yanıt üretirken de kayıt
+  başlatılabilir (barge-in ve hızlı komutlar); normal metnin ajana gönderimi
+  ise `submit_chat` içindeki tek-aktif-tur korumasına takılır.
   Widget tıklaması, `ConversationPage` mikrofonu ve global `Ctrl+Alt+U`
   kısayolu bu isteği kullanır.
 - `voice.listen.start`: konuşma bellekte yüklü bir oturuma ait olmalı;

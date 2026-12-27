@@ -1,13 +1,14 @@
 # USAK
 
-**Native Linux AI Agent Desktop · Rust · KDE Plasma 6 · Qt 6 + Kirigami**
+**Native Linux AI Agent Desktop · Rust · Qt 6 QML · KDE Plasma 6 / Wayland / X11**
 
 <p>
   <img src="https://img.shields.io/badge/Rust-1.101%2B-000000?logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/KDE_Plasma-6.8-1d99f3?logo=kde&logoColor=white" alt="KDE Plasma 6">
   <img src="https://img.shields.io/badge/Qt-6-41cd52?logo=qt&logoColor=white" alt="Qt 6">
   <img src="https://img.shields.io/badge/Wayland-layer--shell-ffbc00" alt="Wayland layer-shell">
-  <img src="https://img.shields.io/badge/testler-72%20geçti-brightgreen" alt="72 test">
+  <img src="https://img.shields.io/badge/Linux-Wayland%20%2B%20X11-1d99f3" alt="Wayland ve X11">
+  <img src="https://img.shields.io/badge/testler-98%20geçti-brightgreen" alt="98 test">
 </p>
 
 > **Durum:** KDE Plasma 6 Wayland masaüstü widget'ı, yerel Türkçe konuşma
@@ -138,17 +139,33 @@ stateDiagram-v2
     Türkçe STT (Dikte whisper.cpp Vulkan `whisper-server`), cümle bazlı
     Türkçe TTS (Piper + `tr_TR-dfki-medium`), `pw-play` oynatma, generation
     tabanlı barge-in (`voice.audio.stop` yalnızca sesi keser, ajanı iptal etmez).
+    TTS metni konuşma için normalize edilir (sayı, yüzde, para, saat,
+    kısaltma, birim, URL); cümleler oynatma sırasında önceden sentezlenir
+    (prefetch) ve cümleler arasında sentez boşluğu oluşmaz.
   - **Sesli acil durdurma (safeword):** nihai transkript tam olarak `dur`,
     `dur dur`, `dur dur dur`, `durdur`, `iptal`, `iptal et`, `stop`,
     `stop stop`, `kes`, `sus` veya `sessiz ol` ise ajan ve ses anında durdurulur
     (`chat.cancel` + `audio.stop`); ajan yanıtına/seslendirmeye verilmez.
-- `usak-desktop`: Qt 6 + QML + Kirigami; `DaemonBridge` sağlık probe'u ve
-  `WorkspaceBridge` (arka plan istek/olay işçileri, JSON property'ler,
-  invokable komutlar).
-  - **Masaüstü widget'ı (varsayılan açılış):** Uygulama normal pencere olarak
-    değil, **KDE Wayland layer-shell** (`org.kde.layershell`, `LayerOverlay`)
-    ile sağ kenarda, diğer pencerelerin üstünde duran şeffaf bir widget
-    olarak açılır. **Varsayılan görünüm `Karakterler`**: kullanıcının karakter
+  - **Hızlı sesli komutlar (model çağrısı yok):** `sesi durdur`, `sesi kes`,
+    `sesi kapat`, `sesi sustur`, `sessize al` → TTS oynatmasını durdurur;
+    `kaydı iptal et`, `kaydı sil`, `kaydı gönderme`, `bunu gönderme`,
+    `gönderme`, `mikrofonu kapat` → transkripti ajana göndermeden atar.
+    Ajan konuşurken de kayıt başlatılabilir (barge-in): dinlemeyi açıp komutu
+    söyleyip bitirmeniz yeterli.
+  - **Teşhis:** `usakd doctor [--json]` yapılandırma, daemon, görüntü sunucusu,
+    masaüstü, OpenCode, STT, TTS, PipeWire ve karakter klasörünü kontrol eder;
+    eksikler için düz Türkçe öneri verir.
+- `usak-desktop`: Qt 6 + QML (Kirigami zorunlu değil); `DaemonBridge` sağlık
+  probe'u, `WorkspaceBridge` (arka plan istek/olay işçileri, JSON property'ler,
+  invokable komutlar) ve `PlatformBridge` (widget arka ucu seçimi).
+  - **Masaüstü widget'ı (varsayılan açılış):** Wayland'da layer-shell mevcutsa
+    (`org.kde.layershell`, KDE Plasma, Hyprland/wlroots, ...) **layer-shell
+    `LayerOverlay`** ile sağ kenarda, diğer pencerelerin üstünde duran şeffaf
+    widget açılır. X11, GNOME veya layer-shell eklentisi yoksa otomatik olarak
+    **çerçevesiz, her zaman üstte, odak çalmayan normal pencere** yedeğine
+    düşülür (`USAK_WIDGET_BACKEND=fallback|layer-shell` ile zorlanabilir).
+    Tema renkleri Qt sistem paletinden gelir (`UsakTheme.qml`); KDE QML
+    bileşenleri gerekmez. **Varsayılan görünüm `Karakterler`**: kullanıcının karakter
     klasöründeki PNG'ler aynı widget boyutunda, **çerçevesiz/arka plansız**
     gösterilir. Saydam kenar boşlukları kırpılıp tüm karakterler aynı görsel
     yüksekliğe ölçeklenir (boyut zıplaması olmaz).
@@ -159,9 +176,10 @@ stateDiagram-v2
   - **Dikte mantığı + global kısayol:** Widget'a bir kez tıklayınca dinleme
     başlar, ikinci tıklayınca kayıt biter ve transkript ajana gönderilir
     (aynı mantık Sohbet sayfasındaki mikrofon için de geçerli). Herhangi bir
-    penceredeyken **Ctrl+Alt+U** aynı işi yapar (KDE KGlobalAccel; System
-    Settings → Shortcuts'tan değiştirilebilir; `usak-desktop --toggle-listen`
-    da aynı komutu çalıştırır). Dinlerken halkalar + "Dinliyorum…" / geçici
+    penceredeyken **Ctrl+Alt+U** aynı işi yapar: önce XDG Desktop Portal
+    `GlobalShortcuts`, portal yoksa KDE `KGlobalAccel`; ikisi de yoksa
+    masaüstü ayarlarından `usak-desktop --toggle-listen` komutuna bağlanabilir.
+    Dinlerken halkalar + "Dinliyorum…" / geçici
     transkript; ajan konuşurken kıvılcımlar ve **o an okunan cümle** altta
     kontur gölgeli küçük yazı olarak görünür (çerçeve/kutu yok). **Sağ tık:**
     Ayarlar / Sohbeti Aç / Çıkış. Ayarlar veya sohbet penceresini kapatmak
@@ -178,8 +196,8 @@ stateDiagram-v2
     yeni oturum, oturum listesi); **Ayarlar** (widget görünümü + PipeWire
     mikrofon/hoparlör seçimi, cihaz yenileme, salt okunur socket bilgisi).
     Klavye kısayolları (pencere odaktayken): Ctrl+1..4.
-  - Widget, KWin Glass efekti (`BlurNonMatching=true`) altında bile
-    `scope: "dock"` + `layer: Overlay` sayesinde cam çerçeve/blur olmadan
+  - KDE Wayland'da widget, KWin Glass efekti (`BlurNonMatching=true`) altında
+    bile `scope: "dock"` + `layer: Overlay` sayesinde cam çerçeve/blur olmadan
     tamamen şeffaf çizilir; sistem/KWin ayarı değiştirilmez. Pencere
     dikdörtgeni içindeki şeffaf alanlar fare girişini yakalar (input region
     maskesi yok).
@@ -214,6 +232,9 @@ yüksekliğe ölçekler. Yeni bir PNG eklendiğinde ölçü otomatik hesaplanır
   penceresini kapatma davranışı manuel kullanıcı testi bekliyor (QML offscreen
   yüklendi, köprü gerçek daemon'a bağlandı; `Ctrl+Alt+U` `ydotool` ile
   doğrulandı).
+- KDE dışı masaüstleri (GNOME, XFCE, Cinnamon, MATE, COSMIC, Hyprland, Sway)
+  gerçek oturumda test edilmedi; yedek pencere ve `PlatformBridge` seçimi
+  offscreen test + sahte D-Bus portal testiyle doğrulandı.
 - Gerçek OpenCode **izin diyaloğu** tetiklenmedi (izin kapısı kod + IPC
   testiyle mevcut; otomatik onay yok).
 - Ajan hâlâ üretirken barge-in / "Dur, dosyayı değiştirme" senaryosu test
@@ -233,12 +254,15 @@ Ayrıntı: [`docs/PHASE2_3_REPORT.md`](docs/PHASE2_3_REPORT.md),
 Kurulu olması gerekenler:
 
 - Rust 1.101+ (`rustup`, `rustfmt`, `clippy`)
-- `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`
-- `kirigami`, `qqc2-desktop-style`, `breeze-icons`
-- `layer-shell-qt` (KDE Plasma 6 Wayland; bu makinede 6.8.4 kurulu)
-- KF6 `KGlobalAccel` + Qt6DBus geliştirme dosyaları (KDE masaüstünde
-  `libKF6GlobalAccel.so` ve başlıkları; `Ctrl+Alt+U` global kısayolu için)
-- `gcc` / `g++`, `cmake`, `ninja`, `pkg-config`
+- `qt6-base` (`Qt6Core`, `Qt6Gui`, `Qt6DBus` geliştirme dosyaları dahil),
+  `qt6-declarative`, `qt6-svg`, `qt6-wayland`
+- `gcc` / `g++`, `cmake`, `ninja`, `pkg-config` (Qt6 yolları ve Qt6 `moc`
+  `pkg-config`/`qmake6` ile bulunur; `kirigami` gerekmez)
+- İsteğe bağlı: `layer-shell-qt` (Wayland layer-shell; yoksa yedek pencere),
+  `qqc2-desktop-style` (KDE Quick Controls görünümü; yoksa Fusion),
+  KF6 `KGlobalAccel` (`libKF6GlobalAccel.so` + başlıklar; yalnızca portal
+  yoksa kullanılan KDE kısayol yedeği; yoksa KDE'siz derlenir),
+  `breeze-icons` (standart Qt denetim simgeleri)
 - `opencode` (test edilen: v2.6.7) + `opencode auth login`
 - `pipewire` (`pw-record`, `pw-play`, `wpctl`, `pw-loopback`)
 
@@ -251,12 +275,46 @@ Yerel ses için kullanıcı alanı varlıkları (USAK deposuna dahil değildir):
   (`~/.local/share/usak/tts-pydeps`) ve
   `~/.local/share/usak/models/tts/piper/tr_TR-dfki-medium.onnx`; yollar
   `USAK_PIPER_PYTHONPATH` / `USAK_PIPER_MODEL` / `USAK_PIPER_PYTHON` ile
-  değiştirilebilir.
+  değiştirilebilir. Prosodi ayarları: `USAK_PIPER_LENGTH_SCALE` (0.5–2.0;
+  varsayılan 1.0), `USAK_PIPER_NOISE_SCALE` (0–1.5; varsayılan 0.667),
+  `USAK_PIPER_NOISE_W_SCALE` (0–1.5; varsayılan 0.8).
+- Sağlayıcı seçimi (`USAK_TTS_PROVIDER`): `piper` (varsayılan, yerel) veya
+  `openai` (opt-in OpenAI uyumlu HTTP TTS). OpenAI için `OPENAI_API_KEY` veya
+  `USAK_OPENAI_API_KEY` gerekir; `USAK_OPENAI_TTS_BASE_URL`,
+  `USAK_OPENAI_TTS_MODEL` (`gpt-4o-mini-tts`), `USAK_OPENAI_TTS_VOICE`
+  (`nova`) ve isteğe bağlı `USAK_OPENAI_TTS_INSTRUCTIONS` kullanılabilir;
+  verilmezse doğal/sıcak/duygulu Türkçe okuma yönlendirmesi kullanılır.
+  Bulut sağlayıcı yalnızca açıkça seçilirse çalışır; yanıt metni o sağlayıcıya
+  gider (ADR 0013).
+- `edge` / `edge-tts` / `microsoft` (opt-in Microsoft Edge neural TTS;
+  anahtar gerekmez, metin Microsoft çevrimiçi servisine gider):
+  `USAK_EDGE_PYTHON` (varsayılan `python3`), `USAK_EDGE_PYTHONPATH`
+  (`edge_tts` paketini içeren dizin), `USAK_EDGE_VOICE` (varsayılan
+  `tr-TR-EmelNeural`; alternatif `tr-TR-AhmetNeural`), `USAK_EDGE_RATE`
+  (varsayılan `+0%`). `ffmpeg` gerekir. Kurulum için aşağıdaki Edge TTS
+  bölümüne bakın (ADR 0014).
 
 > **TTS lisans uyarısı:** `piper-tts` (`piper1-gpl`) **GPL-3.0-or-later**;
 > `tr_TR-dfki-medium` ses modeli **CC BY-NC-SA 4.0** (ticari kullanıma uygun
 > değil). Bileşenler ayrı süreçte kullanıcı alanından çağrılır, USAK
 > tarafından bağlanmaz/dağıtılmaz. Ayrıntı: ADR 0008.
+
+### Edge neural TTS kurulumu (opsiyonel)
+
+Anahtar gerektirmez, ancak metin Microsoft'un çevrimiçi TTS servisine gider ve
+`ffmpeg` gerekir. Python paketi kullanıcı alanındaki bir venv'e kurulur:
+
+```bash
+python3 -m venv ~/.local/share/usak/edge-venv
+~/.local/share/usak/edge-venv/bin/pip install edge-tts
+
+export USAK_TTS_PROVIDER=edge
+export USAK_EDGE_PYTHONPATH="$(~/.local/share/usak/edge-venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+cargo run -p usakd
+```
+
+Başka terminalde `cargo run -p usak-desktop`. Erkek neural ses için
+`USAK_EDGE_VOICE=tr-TR-AhmetNeural` kullanın.
 
 ## Derleme ve test
 
@@ -265,7 +323,7 @@ cargo fmt --all -- --check
 cargo check --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p usakd -p usak-desktop
+cargo build -p usakd -p usak-desktop -p usak-mcp
 ```
 
 `cargo test --workspace` gerçek OpenCode testlerini de çalıştırır; `opencode`
@@ -291,10 +349,12 @@ Günlük: `USAK_LOG` (varsayılan `info`).
 cargo run -p usak-desktop
 ```
 
-Wayland oturumunda `QT_QUICK_CONTROLS_STYLE` ayarlı değilse `org.kde.desktop`
-kullanılır. Uygulama normal pencere açmaz; sağ kenarda karakter widget'ı
-belirir ve ilk açılışta otomatik OpenCode oturumu hazırlanır (çalışma klasörü
-için Ajanlar sayfası kullanılabilir).
+`QT_QUICK_CONTROLS_STYLE` ayarlı değilse KDE masaüstünde `org.kde.desktop`,
+diğerlerinde `Fusion` kullanılır. Wayland'da layer-shell varsa widget sağ
+kenarda layer-shell yüzeyi olarak; X11/GNOME'da çerçevesiz, her zaman üstte,
+odak çalmayan normal pencere olarak açılır (`USAK_WIDGET_BACKEND=fallback`
+veya `layer-shell` ile zorlanabilir). İlk açılışta otomatik OpenCode oturumu
+hazırlanır (çalışma klasörü için Ajanlar sayfası kullanılabilir).
 
 3. Kullanım:
    - Widget'a bir kez tıklayın (veya herhangi bir yerde **Ctrl+Alt+U**):
@@ -304,6 +364,40 @@ için Ajanlar sayfası kullanılabilir).
    - Ayarlar/sohbet penceresi için widget'a **sağ tık → Ayarlar** veya
      **Sohbeti Aç**. Kapatmak uygulamayı durdurmaz; çıkış için **Sağ tık →
      Çıkış**.
+
+### Teşhis: `usakd doctor`
+
+```bash
+cargo run -p usakd -- doctor          # insan okunur rapor
+cargo run -p usakd -- doctor --json   # makine okunur JSON
+```
+
+Çıkış kodu yalnızca `fail` kontrol varsa 1'dir; daemon'ın kapalı olması veya
+KDE dışı masaüstü uyarıdır. Doctor hiçbir ayarı/dosyayı değiştirmez.
+
+### MCP sunucusu: dış ajanlar USAK'ı kullanabilsin
+
+`usak-mcp`, aynı kullanıcının `usakd` socket'ine bağlanan **stdio MCP
+sunucusudur** (ağ portu açmaz). Claude Code, Codex, Cursor gibi MCP
+istemcilerine `command` olarak `usak-mcp` ikilisini verin:
+
+```bash
+cargo build -p usak-mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "usak": {
+      "command": "/path/to/usak/target/release/usak-mcp"
+    }
+  }
+}
+```
+
+Araçlar: `usak_status`, `usak_list_sessions`, `usak_resume_session`,
+`usak_get_history`, `usak_send_message`, `usak_toggle_listen`, `usak_cancel`,
+`usak_stop_audio`. Ajanın izin kapısı ve masaüstü onayları değişmez.
 
 ## Belgeler
 
@@ -319,7 +413,7 @@ için Ajanlar sayfası kullanılabilir).
 - [`docs/DEPENDENCY_AUDIT.md`](docs/DEPENDENCY_AUDIT.md) — bağımlılıklar/lisanslar
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — faz durumu
 - [`docs/QUALITY_STANDARD.md`](docs/QUALITY_STANDARD.md) — kalite ölçütleri
-- [`docs/adr/`](docs/adr/) — ADR 0001–0010 (widget: 0009, karakter/dikte: 0010)
+- [`docs/adr/`](docs/adr/) — ADR 0001–0014 (widget: 0009, karakter/dikte: 0010, doctor/MCP: 0011, doğal TTS: 0012–0014)
 - [`docs/ENVIRONMENT_AUDIT.md`](docs/ENVIRONMENT_AUDIT.md) — tarihsel PHASE 0 kaydı
 
 ## Lisans durumu

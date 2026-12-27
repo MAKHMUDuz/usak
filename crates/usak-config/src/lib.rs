@@ -152,6 +152,42 @@ impl UsakPaths {
     }
 }
 
+/// Kullanıcının karakter PNG klasörünü bulur. Sıra: `USAK_CHARACTERS_DIR`,
+/// `$XDG_DATA_HOME/usak/karakterler`, `~/.local/share/usak/karakterler`,
+/// `~/.config/usak/karakterler`, proje kökü `karakterler/`, çalışma dizini
+/// `karakterler/`. Bulunamazsa boş metin döner.
+pub fn discover_characters_dir() -> String {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(value) = std::env::var_os("USAK_CHARACTERS_DIR") {
+        if !value.is_empty() {
+            candidates.push(PathBuf::from(value));
+        }
+    }
+    if let Some(value) = std::env::var_os("XDG_DATA_HOME") {
+        candidates.push(PathBuf::from(value).join("usak").join("karakterler"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        candidates.push(home.join(".local/share/usak/karakterler"));
+        candidates.push(home.join(".config/usak/karakterler"));
+    }
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("karakterler"),
+    );
+    candidates.push(PathBuf::from("karakterler"));
+    for candidate in candidates {
+        if candidate.is_dir() {
+            if let Ok(canonical) = candidate.canonicalize() {
+                return canonical.to_string_lossy().into_owned();
+            }
+        }
+    }
+    String::new()
+}
+
 fn non_empty(value: Option<OsString>) -> Option<OsString> {
     value.filter(|v| !v.is_empty())
 }

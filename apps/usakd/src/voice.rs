@@ -1,10 +1,12 @@
 //! PHASE 3 ses orkestrasyonu: mikrofon yakalama, VAD, yerel STT, TTS kuyruğu,
 //! PipeWire oynatma ve kesme (barge-in) davranışı.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
+use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tracing::{debug, warn};
@@ -13,7 +15,7 @@ use usak_audio::{
 };
 use usak_ipc::{AckPayload, EventPayload, IpcError};
 use usak_stt::SttProvider;
-use usak_tts::{PiperTts, TtsProvider};
+use usak_tts::TtsProvider;
 
 use crate::daemon::DaemonState;
 
@@ -319,24 +321,11 @@ impl DaemonState {
                 "Ses hâlâ yazıya dökülüyor; lütfen bekleyin.".to_string(),
             ));
         }
-        let agent_busy = self
-            .conversation_index
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(conversation_id)
-            .and_then(|local| {
-                self.sessions
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .get(local)
-                    .map(|runtime| runtime.active_turn.is_some())
-            })
-            .unwrap_or(false);
-        if agent_busy {
-            return Err(IpcError::conflict(
-                "Ajan şu anda yanıt üretiyor; önce Ajanı Durdur'a basın.".to_string(),
-            ));
-        }
+        // Ajan yanıt üretirken de kayıt başlatılabilir: barge-in ve hızlı
+        // komutlar ("sesi durdur", "kaydı iptal et", "dur"...) STT'ye
+        // ulaşabilsin. Normal metnin ajana gönderimi zaten `submit_chat`
+        // içindeki tek-aktif-tur korumasına takılır; komutlar ise ondan önce
+        // yerel olarak işlenir.
         self.voice_listen_start(conversation_id).await
     }
 
@@ -656,6 +645,36 @@ async fn run_capture(
         state.set_voice_state("interrupted", Some(detail));
         return;
     }
+    // Deterministik hızlı sesli komutlar: model/ajan çağrılmadan mevcut
+    // oynatmayı durdurur veya kaydı ajana göndermeden atar.
+    if let Some(command) = quick_command(&text) {
+        if command == QuickCommand::StopAudio {
+            state.stop_audio(true);
+        }
+        {
+            let mut voice = state
+                .voice
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            voice.transcript = text.clone();
+            voice.partial.clear();
+            voice.playback = "idle".to_string();
+        }
+        state.publish_event(
+            EventPayload::TranscriptFinal { text },
+            Some(conversation_id.clone()),
+            Some(session_id.clone()),
+            None,
+        );
+        let detail = match command {
+            QuickCommand::StopAudio => "Hızlı komut: ses durduruldu; ajan çağrılmadı.".to_string(),
+            QuickCommand::DiscardTranscript => {
+                "Hızlı komut: kayıt gönderilmedi; ajan çağrılmadı.".to_string()
+            }
+        };
+        state.set_voice_state("interrupted", Some(detail));
+        return;
+    }
     {
         let mut voice = state
             .voice
@@ -720,51 +739,163 @@ fn generation_is_current(stop_rx: &mut watch::Receiver<u64>, generation: u64) ->
     generation == current
 }
 
+/// Bir sonraki cümle için önceden başlatılmış sentez görevi.
+const TTS_PREFETCH_DEPTH: usize = 2;
+
+struct PrefetchedSpeech {
+    job: TtsJob,
+    handle: JoinHandle<Result<usak_tts::SynthesizedAudio, usak_tts::TtsError>>,
+}
+
+fn queue_prefetch(
+    job: TtsJob,
+    tts: &Arc<dyn TtsProvider>,
+    prefetched: &mut VecDeque<PrefetchedSpeech>,
+) {
+    let tts = Arc::clone(tts);
+    let text = job.text.clone();
+    let handle = tokio::spawn(async move { tts.synthesize(&text).await });
+    prefetched.push_back(PrefetchedSpeech { job, handle });
+}
+
+fn abort_prefetched(prefetched: &mut VecDeque<PrefetchedSpeech>) {
+    while let Some(item) = prefetched.pop_front() {
+        item.handle.abort();
+    }
+}
+
+/// Kuyrukta hazır bekleyen cümleleri (aynı nesilden) sentezlemeye başlar.
+/// Dönüş değeri: kanal kapanmışsa `true`.
+fn fill_prefetched_now(
+    receiver: &mut mpsc::Receiver<TtsJob>,
+    prefetched: &mut VecDeque<PrefetchedSpeech>,
+    tts: &Arc<dyn TtsProvider>,
+    generation: u64,
+) -> bool {
+    while prefetched.len() < TTS_PREFETCH_DEPTH {
+        match receiver.try_recv() {
+            Ok(next) => {
+                if next.generation != generation {
+                    continue;
+                }
+                queue_prefetch(next, tts, prefetched);
+            }
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => return true,
+        }
+    }
+    false
+}
+
 pub(crate) async fn tts_worker(
     weak: Weak<DaemonState>,
     mut receiver: mpsc::Receiver<TtsJob>,
-    tts: Option<Arc<PiperTts>>,
+    tts: Option<Arc<dyn TtsProvider>>,
     mut stop_rx: watch::Receiver<u64>,
 ) {
-    loop {
-        let Some(job) = receiver.recv().await else {
-            break;
-        };
-        if !generation_is_current(&mut stop_rx, job.generation) {
-            continue;
-        }
-        let Some(state) = weak.upgrade() else { break };
-        let Some(tts) = tts.as_ref() else {
-            continue;
-        };
-        state.publish_playback("preparing", &job, None);
-        state.set_voice_state("agent_speaking", None);
+    let mut prefetched: VecDeque<PrefetchedSpeech> = VecDeque::new();
 
-        let synthesize = tts.synthesize(&job.text);
-        let audio = tokio::select! {
-            _ = stop_rx.changed() => {
-                // `borrow_and_update` sonrasında gelen ilk değişiklik her
-                // zaman yeni bir nesil (durdurma) demektir.
+    loop {
+        let (job, audio) = if let Some(item) = prefetched.pop_front() {
+            let PrefetchedSpeech { job, handle } = item;
+            if !generation_is_current(&mut stop_rx, job.generation) {
+                handle.abort();
+                abort_prefetched(&mut prefetched);
                 continue;
             }
-            result = synthesize => match result {
-                Ok(audio) => audio,
-                Err(error) => {
-                    let detail = format!("TTS hatası: {error}");
-                    state.publish_playback("failed", &job, Some(detail));
+            let Some(state) = weak.upgrade() else {
+                handle.abort();
+                abort_prefetched(&mut prefetched);
+                break;
+            };
+            state.publish_playback("preparing", &job, None);
+            state.set_voice_state("agent_speaking", None);
+            let mut handle = handle;
+            let abort_handle = handle.abort_handle();
+            let synthesized = tokio::select! {
+                _ = stop_rx.changed() => {
+                    abort_handle.abort();
+                    abort_prefetched(&mut prefetched);
+                    continue;
+                }
+                result = &mut handle => result,
+            };
+            match synthesized {
+                Ok(Ok(audio)) => {
+                    if job.generation != *stop_rx.borrow() {
+                        abort_prefetched(&mut prefetched);
+                        state.publish_playback("interrupted", &job, None);
+                        state.set_voice_state("interrupted", None);
+                        continue;
+                    }
+                    (job, audio)
+                }
+                Ok(Err(error)) => {
+                    state.publish_playback("failed", &job, Some(format!("TTS hatası: {error}")));
+                    continue;
+                }
+                Err(join_error) => {
+                    if join_error.is_cancelled() {
+                        continue;
+                    }
+                    state.publish_playback(
+                        "failed",
+                        &job,
+                        Some(format!("TTS görevi başarısız: {join_error}")),
+                    );
                     continue;
                 }
             }
+        } else {
+            let Some(job) = receiver.recv().await else {
+                break;
+            };
+            if !generation_is_current(&mut stop_rx, job.generation) {
+                continue;
+            }
+            let Some(state) = weak.upgrade() else { break };
+            let Some(tts) = tts.as_ref() else {
+                continue;
+            };
+            state.publish_playback("preparing", &job, None);
+            state.set_voice_state("agent_speaking", None);
+
+            let synthesize = tts.synthesize(&job.text);
+            let audio = tokio::select! {
+                _ = stop_rx.changed() => {
+                    // `borrow_and_update` sonrasında gelen ilk değişiklik her
+                    // zaman yeni bir nesil (durdurma) demektir.
+                    continue;
+                }
+                result = synthesize => match result {
+                    Ok(audio) => audio,
+                    Err(error) => {
+                        let detail = format!("TTS hatası: {error}");
+                        state.publish_playback("failed", &job, Some(detail));
+                        continue;
+                    }
+                }
+            };
+            if job.generation != *stop_rx.borrow() {
+                state.publish_playback("interrupted", &job, None);
+                state.set_voice_state("interrupted", None);
+                continue;
+            }
+            (job, audio)
         };
-        if job.generation != *stop_rx.borrow() {
-            state.publish_playback("interrupted", &job, None);
-            state.set_voice_state("interrupted", None);
+
+        let Some(state) = weak.upgrade() else {
+            abort_prefetched(&mut prefetched);
+            break;
+        };
+        let Some(tts_ref) = tts.as_ref() else {
             continue;
-        }
+        };
         let sink = state.selected_sink();
         let mut playback = match PwPlayback::start(sink.as_deref(), audio.sample_rate).await {
             Ok(playback) => playback,
             Err(error) => {
+                abort_prefetched(&mut prefetched);
                 state.publish_playback(
                     "failed",
                     &job,
@@ -782,6 +913,10 @@ pub(crate) async fn tts_worker(
             Some(job.session_id.clone()),
             None,
         );
+        // Oynatma sürerken sonraki cümleleri sentezlemeye başla; böylece
+        // cümleler arası sentez gecikmesi (boşluk) ortadan kalkar.
+        let mut receiver_closed =
+            fill_prefetched_now(&mut receiver, &mut prefetched, tts_ref, job.generation);
         // Cümle başına PCM16 baytları sınırlı parçalar halinde yazılır.
         let pcm_bytes: Vec<u8> = audio
             .samples
@@ -809,28 +944,57 @@ pub(crate) async fn tts_worker(
         }
         if interrupted {
             playback.cancel().await;
+            abort_prefetched(&mut prefetched);
             state.publish_playback("interrupted", &job, None);
             state.set_voice_state("interrupted", None);
             continue;
         }
         if let Some(error) = write_error {
             playback.cancel().await;
+            abort_prefetched(&mut prefetched);
             state.publish_playback("failed", &job, Some(format!("Ses oynatma hatası: {error}")));
             continue;
         }
-        let finish_result = tokio::select! {
-            _ = stop_rx.changed() => {
-                // `playback.finish()` geleceği düşürülünce PwPlayback alt süreci öldürülür.
-                state.publish_playback("interrupted", &job, None);
-                state.set_voice_state("interrupted", None);
-                continue;
+
+        // Oynatma tamamlanırken yeni gelen cümleleri de ön-sentezle.
+        let finish_future = playback.finish();
+        tokio::pin!(finish_future);
+        let mut finish_result: Option<Result<(), usak_audio::AudioError>> = None;
+        let mut finish_interrupted = false;
+        while finish_result.is_none() && !finish_interrupted {
+            tokio::select! {
+                _ = stop_rx.changed() => {
+                    finish_interrupted = true;
+                }
+                result = &mut finish_future => {
+                    finish_result = Some(result);
+                }
+                next = receiver.recv(), if !receiver_closed
+                    && prefetched.len() < TTS_PREFETCH_DEPTH =>
+                {
+                    match next {
+                        Some(next) => {
+                            if next.generation == job.generation {
+                                queue_prefetch(next, tts_ref, &mut prefetched);
+                            }
+                        }
+                        None => receiver_closed = true,
+                    }
+                }
             }
-            result = playback.finish() => result,
-        };
+        }
+        if finish_interrupted {
+            // `finish_future` düşürülünce PwPlayback alt süreci öldürülür.
+            abort_prefetched(&mut prefetched);
+            state.publish_playback("interrupted", &job, None);
+            state.set_voice_state("interrupted", None);
+            continue;
+        }
+        let finish_result = finish_result.expect("finish_result doldurulmuş olmalı");
         match finish_result {
             Ok(()) => {
                 state.publish_playback("completed", &job, None);
-                if receiver.is_empty() {
+                if prefetched.is_empty() && receiver.is_empty() {
                     let conversation_id = job.conversation_id.clone();
                     let session_id = job.session_id.clone();
                     {
@@ -855,6 +1019,7 @@ pub(crate) async fn tts_worker(
                 }
             }
             Err(error) => {
+                abort_prefetched(&mut prefetched);
                 state.publish_playback(
                     "failed",
                     &job,
@@ -863,6 +1028,7 @@ pub(crate) async fn tts_worker(
             }
         }
     }
+    abort_prefetched(&mut prefetched);
 }
 
 #[allow(dead_code)]
@@ -913,6 +1079,44 @@ fn safeword_phrase(text: &str) -> Option<&'static str> {
         .find(|phrase| *phrase == normalized)
 }
 
+/// Model/ajan çağrısı olmadan çalışan hızlı sesli komutlar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum QuickCommand {
+    /// Yalnızca o anki TTS oynatmasını durdur (ajan iptal edilmez).
+    StopAudio,
+    /// Nihai transkripti ajana göndermeden at.
+    DiscardTranscript,
+}
+
+const STOP_AUDIO_PHRASES: &[&str] = &[
+    "sesi durdur",
+    "sesi kes",
+    "sesi kapat",
+    "sesi sustur",
+    "sessize al",
+];
+
+const DISCARD_TRANSCRIPT_PHRASES: &[&str] = &[
+    "kaydi iptal",
+    "kaydi iptal et",
+    "kaydi sil",
+    "kaydi gönderme",
+    "bunu gönderme",
+    "gönderme",
+    "mikrofonu kapat",
+];
+
+fn quick_command(text: &str) -> Option<QuickCommand> {
+    let normalized = normalize_phrase(text);
+    if STOP_AUDIO_PHRASES.contains(&normalized.as_str()) {
+        Some(QuickCommand::StopAudio)
+    } else if DISCARD_TRANSCRIPT_PHRASES.contains(&normalized.as_str()) {
+        Some(QuickCommand::DiscardTranscript)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -958,5 +1162,32 @@ mod tests {
         assert_eq!(safeword_phrase("bunu iptal etmek istiyorum"), None);
         assert_eq!(safeword_phrase(""), None);
         assert_eq!(safeword_phrase("   "), None);
+    }
+
+    #[test]
+    fn quick_commands_match_exact_turkish_phrases() {
+        assert_eq!(quick_command("Sesi durdur!"), Some(QuickCommand::StopAudio));
+        assert_eq!(quick_command("sesi kapat."), Some(QuickCommand::StopAudio));
+        assert_eq!(
+            quick_command("Kaydı iptal et."),
+            Some(QuickCommand::DiscardTranscript)
+        );
+        assert_eq!(
+            quick_command("BUNU GÖNDERME"),
+            Some(QuickCommand::DiscardTranscript)
+        );
+        assert_eq!(
+            quick_command("mikrofonu kapat"),
+            Some(QuickCommand::DiscardTranscript)
+        );
+    }
+
+    #[test]
+    fn quick_commands_do_not_match_sentences() {
+        assert_eq!(quick_command("lütfen sesi durdur"), None);
+        assert_eq!(quick_command("sesi durdurma zamanı geldi"), None);
+        assert_eq!(quick_command("bu kaydı iptal etmek istemiyorum"), None);
+        assert_eq!(quick_command("kaydı iptal etmeden gönder"), None);
+        assert_eq!(quick_command(""), None);
     }
 }

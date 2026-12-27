@@ -7,7 +7,7 @@ cargo fmt --all -- --check
 cargo check --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p usakd -p usak-desktop
+cargo build -p usakd -p usak-desktop -p usak-mcp
 ```
 
 `cargo-nextest` kurulu değildir; opsiyoneldir. `cargo test --workspace`
@@ -29,13 +29,101 @@ auth'u mevcut olduğu için bu testler çalıştı ve geçti.
 | `usak-adapter-opencode` | `tests/real_opencode.rs` | 2 | **Gerçek OpenCode ACP** | initialize, `session/new`, prompt streaming, ikinci prompt reddi, cancel, shutdown |
 | `usak-audio` | `src/` | 6 | Birim | WAV PCM16 encode/parse, RMS/EnergyVad, `wpctl status` ayrıştırma (video kaynaklarını dışlama dahil), hata durumları |
 | `usak-stt` | `src/lib.rs` | 1 | Birim | Çok parçalı gövde/yanıt ayrıştırma yardımcıları; gerçek STT ayrı E2E'de |
-| `usak-tts` | `src/text.rs` | 4 | Birim | Kod bloğu çıkarma, markdown temizleme, cümle parçalama, `SpeechFilter` tekilleştirme |
-| `usakd` | `src/voice.rs` | 3 | Birim | Deterministik sesli safeword normalizasyonu/eşleşmesi (2 test) + TTS nesil izleme yarışı regresyon testi (`preexisting_stop_notification_does_not_drop_current_tts_job`) |
+| `usak-tts` | `src/` | 14 | Birim + mock/ffmpeg | TTS metin/normalizasyon + OpenAI mock HTTP + Edge PCM doğrulama, eksik paket hatası, ffmpeg MP3→PCM roundtrip |
+| `usakd` | `src/voice.rs` | 5 | Birim | Deterministik sesli safeword normalizasyonu/eşleşmesi (2 test), hızlı sesli komut eşleşmesi/reddi (2 test), TTS nesil izleme yarışı regresyon testi |
+| `usakd` | `src/doctor.rs` | 2 | Birim | Doctor özeti/çıkış kodu, JSON `status` küçük harf ve `fail` davranışı |
+| `usak-mcp` | `src/main.rs` | 8 | Birim (fake backend) | `initialize` protokol görüşmesi, `tools/list`, bildirim sessizliği, parse/unknown method hataları, `tools/call` başarı/hata/eksik argüman |
 | `usakd` | `tests/daemon_integration.rs` | 5 | **Gerçek `usakd` süreci** | UDS sağlık, izinler, 8 eşzamanlı istemci, sürüm/istek hataları, bozuk JSON sonrası canlılık, stale socket, ikinci örnek reddi, non-socket koruması, SQLite dosyası oluşumu, `agent.status`, `session.list`, `audio.devices`, `conversation.history`/`chat.send`/`permission.respond`/`voice.listen.start` için tipli hatalar, `voice.listen.stop/cancel`, `events.subscribe` |
-| `usak-desktop` | `src/` | 10 | Birim + mock probe | Cursor arayüz birleştirme (3), daemon health/probe eşleme (7; **mock** socket sunucusu) |
+| `usak-desktop` | `src/` | 14 | Birim + mock probe + test | Cursor arayüz birleştirme (3), daemon health/probe eşleme (7; **mock** socket sunucusu), `PlatformBridge` widget arka uç seçimi (3), Quick Controls stili seçimi (1) |
 
-Toplam: **72 test**, 0 başarısız (son çalıştırma: 2026-12-26; gerçek OpenCode
+Toplam: **98 test**, 0 başarısız (son çalıştırma: 2026-12-27; gerçek OpenCode
 dahil). `cargo clippy --workspace --all-targets -- -D warnings`: uyarı yok.
+
+### Linux masaüstü taşınabilirliği (2026-12-27, ADR 0015, issue #2)
+
+- **Birim testleri:** `platform_bridge` (3 test: env zorlaması, GNOME/X11 →
+  fallback, Wayland + desteklenen masaüstü → layer-shell), `choose_quick_style`
+  (1 test: KDE dışı → Fusion). Toplam `cargo test --workspace` **98 test**.
+- **Sahte D-Bus portalı (`/tmp/opencode/usak-e2e/portal_mock_gi.py`, depo
+  dışı):** `dbus-run-session` içinde Gio tabanlı
+  `org.freedesktop.portal.Desktop` servisi `CreateSession` →
+  `Response(session_handle)`, `BindShortcuts` →
+  `Response(0)` → `Activated(toggle_listen)` üretti. `usak-desktop`
+  (`QT_QPA_PLATFORM=offscreen`, `USAK_WIDGET_BACKEND=fallback`,
+  `XDG_CURRENT_DESKTOP=GNOME`) zinciri tüketti: mock günlüğünde
+  `shortcuts=[('toggle_listen', {'description': 'USAK: Dinlemeyi Başlat/Durdur',
+  'preferred_trigger': 'CTRL+ALT+u'})]` görüldü ve uygulama günlüğünde
+  `global kısayol: dinleme değiştirilemedi error=daemon bağlantısı
+  kurulamadı ...` (test socket'i yokken beklenen) oluştu.
+- **Gerçek KDE Wayland oturumu (izole):** `XDG_CONFIG_HOME` geçici,
+  `dbus-run-session` + sahte portal, `USAK_SOCKET` geçici, `QT_QPA_PLATFORM=
+  wayland`, `WAYLAND_DISPLAY=wayland-1`, `QT_QUICK_CONTROLS_STYLE=
+  org.kde.desktop`; `USAK_WIDGET_BACKEND=layer-shell` ve `fallback` ayrı ayrı
+  4 sn çalıştı (timeout 124), QML hatası yok, `widget arka ucu seçildi
+  backend="layer-shell"` / `"fallback"` loglandı. Kullanıcının ayar dosyasına
+  ve çalışan süreçlerine dokunulmadı.
+- **KDE'siz derleme:** `c++ -std=c++17 -fPIC -fsyntax-only
+  -DUSAK_HAVE_KGLOBALACCEL=0 ... native/global_shortcut.cpp` hata vermeden
+  geçti.
+- **Doğrulanmayan:** GNOME/XFCE/COSMIC/Cinnamon/Hyprland/wlroots/MATE/Mir
+  gerçek oturumlarında görsel ve etkileşim testi; sistem tepsisi entegrasyonu
+  yok; PulseAudio-only ses arka ucu yok.
+
+### Opt-in Edge neural TTS (2026-12-27, ADR 0014)
+
+- `edge-tts` izole `/tmp` venv ile kuruldu; `tr-TR-EmelNeural` ve
+  `tr-TR-AhmetNeural` mevcut. Örnek sentez 4.128 sn MP3 üretti, ffmpeg ile
+  198.144 bayt PCM16'e dönüştürüldü.
+- `USAK_TTS_PROVIDER=edge` canlı daemon E2E: `2026`/`%50`/`14:30` caption'ları
+  normalize okundu ve iki cümle arası geçiş 0.00 sn kaldı.
+- `usak-tts` birim testleri: Edge PCM bayt doğrulama, eksik `edge_tts`
+  RuntimeNotFound, ffmpeg MP3→PCM roundtrip (offline).
+
+### Opt-in OpenAI uyumlu TTS (2026-12-27, ADR 0013)
+
+- `usak-tts` artık trait object sağlayıcı fabrikasına sahip: `piper` varsayılan,
+  `openai` opt-in. OpenAI istek/auth ve PCM16 WAV ayrıştırma, 401 hatası,
+  geçersiz WAV ve stereo→mono yerel mock HTTP sunucusuyla test edildi; gerçek
+  bulut çağrısı yapılmadı (anahtar/ağ/ücret yok).
+- `usakd doctor`: Piper için model/Hz OK; `USAK_TTS_PROVIDER=openai` anahtar
+  yokken `warn` + yönlendirme; `USAK_TTS_PROVIDER=bogus` geçersiz sağlayıcı
+  `warn`.
+- Varsayılan Piper canlı regresyon: normalizasyon (`2026`, `%50`, `14:30`)
+  ve 0.00 sn prefetch geçişi korundu.
+- Hugging Face `piper-voices` ağacında Türkçe yalnızca `dfki` bulunduğu
+  doğrulandı (`tr/tr_TR`); resmi alternatif Türkçe Piper yok.
+
+### Doğal Türkçe TTS hattı (2026-12-27, ADR 0012)
+
+- Birim testler: `number_to_turkish` (0, 5, 10, 100, 1000, 2026, 1.000.001,
+  2.000.000, sınır), metin normalizasyonu (yüzde, ondalık, TL, saat, Dr./kg,
+  `₺1.250`, baştaki sıfır, URL, e-posta) ve kod/dosya adı koruması
+  (`LoginController.php`, `v2.6.7`).
+- Piper komutu yeni prosodi argümanlarıyla doğrudan çalıştırıldı:
+  çıkış 0, 155.136 bayt ham PCM16.
+- Canlı E2E (izole daemon + `pw-loopback` + gerçek OpenCode yanıtı):
+  `"2026 yılında %50 tamamlandı. Toplantı 14:30."` yanıtı için
+  `SpeechCaption` sırası: `"iki bin yirmi altı yılında yüzde elli
+  tamamlandı."`, `"Toplantı on dört otuz."`; ilk cümlenin `completed`'ı ile
+  ikincinin `preparing/playing`'i aynı zaman damgasında (0.00 sn) geldi.
+- Daha doğal ses modeli/alternatif sağlayıcı arayışı açık (issue #1).
+
+### Doctor, hızlı sesli komutlar ve MCP (2026-12-27, ADR 0011)
+
+- `usakd doctor` gerçek ortamda çalıştırıldı: 8 `ok` (yapılandırma,
+  Wayland, KDE, OpenCode v2.6.7 auth, Whisper, Piper 22050 Hz, PipeWire
+  araçları, 12 PNG karakter) + 1 `warn` (daemon kapalı); `--json` çıktısı
+  doğrulandı; çıkış kodu 0.
+- Hızlı komutlar birim testleriyle doğrulandı: `Sesi durdur!`, `sesi kapat.`,
+  `Kaydı iptal et.`, `BUNU GÖNDERME`, `mikrofonu kapat` eşleşiyor;
+  `lütfen sesi durdur`, `bu kaydı iptal etmek istemiyorum` gibi cümleler
+  eşleşmiyor. Gerçek mikrofonla hızlı komut E2E'si ayrıca test edilmedi.
+- `usak-mcp` gerçek izole daemon üzerinde stdio ile test edildi: `initialize`
+  (2025-06-18), `tools/list` (8 araç), `usak_status` (health `ok`, 1 oturum),
+  `usak_get_history` (0 mesaj), `usak_send_message` (gerçek OpenCode turu,
+  ack döndü), `usak_stop_audio` (`ok: true`); çıkış kodu 0, stderr boş.
+- `usak-config::discover_characters_dir()` ortak keşif fonksiyonu eklendi;
+  doctor ve `WorkspaceBridge` aynı sırayı kullanıyor.
 
 ### Karakterler, çerçevesiz widget, toggle ve global kısayol (ADR 0010)
 

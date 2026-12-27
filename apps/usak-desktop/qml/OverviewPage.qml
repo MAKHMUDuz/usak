@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: root
+
+    UsakTheme { id: theme }
 
     property QtObject bridge
 
@@ -52,118 +53,118 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing
-        spacing: Kirigami.Units.largeSpacing
+        anchors.margins: theme.largeSpacing
+        spacing: theme.largeSpacing
 
         Controls.Label {
             text: "Genel Bakış"
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             font.bold: true
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+            font.pointSize: Qt.application.font.pointSize * 1.6
         }
 
         Controls.Label {
             text: "USAK daemon bağlantısının gerçek zamanlı durumu."
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
 
-        Kirigami.Card {
+        Controls.Frame {
             Layout.fillWidth: true
             contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
+                spacing: theme.smallSpacing
 
                 RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: theme.smallSpacing
 
-                    Kirigami.Icon {
+                    UsakIcon {
                         source: root.statusIcon
-                        implicitWidth: Kirigami.Units.iconSizes.medium
-                        implicitHeight: Kirigami.Units.iconSizes.medium
+                        implicitWidth: 32
+                        implicitHeight: 32
                     }
 
                     Controls.Label {
                         text: root.statusTitle
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25
+                        font.pointSize: Qt.application.font.pointSize * 1.25
                     }
                 }
 
                 Controls.Label {
                     text: root.statusDetail
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
 
-                Kirigami.Separator {
+                Rectangle { Layout.preferredHeight: 1; color: theme.borderColor;
                     Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.smallSpacing
-                    Layout.bottomMargin: Kirigami.Units.smallSpacing
+                    Layout.topMargin: theme.smallSpacing
+                    Layout.bottomMargin: theme.smallSpacing
                 }
 
                 GridLayout {
                     columns: 2
-                    columnSpacing: Kirigami.Units.largeSpacing
-                    rowSpacing: Kirigami.Units.smallSpacing
+                    columnSpacing: theme.largeSpacing
+                    rowSpacing: theme.smallSpacing
                     Layout.fillWidth: true
 
                     Controls.Label {
                         text: "Daemon sürümü"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
                     Controls.Label {
                         text: root.versionText
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WrapAnywhere
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Süreç PID"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
                     Controls.Label {
                         text: root.pidText
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Çalışma süresi"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
                     Controls.Label {
                         text: root.uptimeText
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Socket"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
                     Controls.Label {
                         text: root.socketPath
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WrapAnywhere
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Son denetim"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
                     Controls.Label {
                         text: root.checkedText
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         Layout.fillWidth: true
                     }
                 }
@@ -171,7 +172,7 @@ Item {
         }
 
         RowLayout {
-            spacing: Kirigami.Units.smallSpacing
+            spacing: theme.smallSpacing
             Layout.fillWidth: true
 
             Controls.Button {
@@ -183,7 +184,7 @@ Item {
 
             Controls.Label {
                 text: "Bağlantı 2 saniyede bir otomatik denetlenir."
-                color: Kirigami.Theme.textColor
+                color: theme.textColor
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }

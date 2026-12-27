@@ -1,6 +1,6 @@
 # USAK — Mimari (PHASE 2+3 sonrası gerçek durum)
 
-**Son güncelleme:** 2026-12-26
+**Son güncelleme:** 2026-12-27
 **Kapsam:** PHASE 0–3'te gerçekten kodlanan ve test edilen bileşenler.
 Ayrıntılı konular: `docs/OPENCODE_INTEGRATION.md`, `docs/VOICE_ARCHITECTURE.md`,
 `docs/PROTOCOLS.md`; kararlar: `docs/adr/`.
@@ -9,10 +9,11 @@ Ayrıntılı konular: `docs/OPENCODE_INTEGRATION.md`, `docs/VOICE_ARCHITECTURE.m
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ usak-desktop (ayrı süreç, Qt 6.12 + QML + Kirigami 6.33, Wayland)│
+│ usak-desktop (ayrı süreç, Qt 6.12 + QML, Wayland/X11; Kirigami yok)│
 │  Main.qml                                                        │
 │   ├─ DaemonBridge   (sağlık probe'u 2 sn; CXX-Qt QObject)        │
-│   └─ WorkspaceBridge (QML ↔ daemon; ayrı olay okuyucu iş parç.)  │
+│   ├─ WorkspaceBridge (QML ↔ daemon; ayrı olay okuyucu iş parç.)  │
+│   └─ PlatformBridge  (widget arka ucu seçimi)                   │
 │        OverviewPage · ConversationPage · AgentPage · SettingsPage │
 │  QML yalnızca sunum: JSON durumunu bağlar, invokable çağırır     │
 └───────────────┬───────────────────────────┬──────────────────────┘
@@ -42,7 +43,8 @@ masaüstünden bağımsız yaşar; pencere kapansa da oturum/ses altyapısı sü
 | Yol | Sorumluluk | Durum / test |
 |---|---|---|
 | `crates/usak-domain` | Saf tipler: newtype kimlikler, ajan yetenekleri/bağlantı durumu, mesaj/araç/izin/ses/konuşma durumları | Var; 10 sözleşme testi |
-| `crates/usak-config` | XDG runtime/config/data yolları, socket ve DB override, yol doğrulama | Var; 7 test |
+| `crates/usak-config` | XDG runtime/config/data yolları, socket ve DB override, yol doğrulama, ortak karakter klasörü keşfi | Var; 7 test |
+| `apps/usak-mcp` | Yerel stdio MCP sunucusu (`usak_status`, oturum/geçmiş/mesaj/toggle/cancel/stop) | Var; 8 test |
 | `crates/usak-logging` | `tracing` + `EnvFilter` ile stderr günlük | Var; 2 test |
 | `crates/usak-ipc` | Protokol v1 tipleri (ajan/oturum/sohbet/izin/ses/olay), bounded JSONL çerçeveleme (sync + Tokio), `IpcClient`, `EventStream` | Var; 10 test |
 | `crates/usak-persistence` | SQLite WAL şeması/migration, oturum/konuşma/mesaj CRUD | Var; 2 test |
@@ -50,9 +52,9 @@ masaüstünden bağımsız yaşar; pencere kapansa da oturum/ses altyapısı sü
 | `adapters/opencode` | OpenCode keşfi, ACP v1 bağlantısı, oturum/prompt/cancel/resume/close, olay normalizasyonu, izin handler'ı | Var; 8 birim + 2 gerçek OpenCode testi |
 | `crates/usak-audio` | `PwCapture`, `PwPlayback`, PCM16↔WAV, `EnergyVad`, `wpctl status` cihaz ayrıştırma | Var; 6 test |
 | `crates/usak-stt` | `SttProvider`, `WhisperServerStt` (lazy spawn, `/inference`) | Var; 1 test + gerçek STT doğrulaması |
-| `crates/usak-tts` | `TtsProvider`, `PiperTts`, `SpeechFilter`/cümle çıkarma | Var; 4 test + gerçek sentez |
-| `apps/usakd` | Daemon: startup/shutdown, IPC servisi, `DaemonState`, ses orkestrasyonu, olay yayını | Var; 5 gerçek süreç entegrasyon testi |
-| `apps/usak-desktop` | Qt/Kirigami arayüz, `DaemonBridge`, `WorkspaceBridge`, gerçek Sohbet/Ajan/Ayarlar sayfaları | Var; 10 test; offscreen QML yükleme + canlı daemon bağlantısı doğrulandı |
+| `crates/usak-tts` | `TtsProvider`, `PiperTts`, opt-in OpenAI/Edge sağlayıcıları, Türkçe metin normalizasyonu, prosodi, `SpeechFilter`/cümle çıkarma | Var; 14 test + gerçek sentez |
+| `apps/usakd` | Daemon: startup/shutdown, IPC servisi, `DaemonState`, ses orkestrasyonu, olay yayını, `doctor` teşhisi | Var; 7 birim + 5 gerçek süreç entegrasyon testi |
+| `apps/usak-desktop` | Qt/QML arayüz (Kirigami zorunlu değil), `DaemonBridge`, `WorkspaceBridge`, `PlatformBridge`, gerçek Sohbet/Ajan/Ayarlar sayfaları | Var; 14 test; offscreen/gerçek Wayland QML yükleme + canlı daemon bağlantısı doğrulandı |
 
 Henüz oluşturulmayanlar: `usak-core`, `usak-event-bus`, `usak-session` (ayrı
 crate), `usak-conversation`, `usak-terminal`, `usak-permissions` (politika
@@ -164,20 +166,37 @@ Bunlar için sahte/boş crate yoktur.
 - `Main.qml` artık görünmez bir kök `Item`'dır; ortak `DaemonBridge` ve
   `WorkspaceBridge` burada oluşturulur, `QtCore.Settings` (`category:
   "widget"`) kalıcı widget ayarlarını tutar.
-- Altında iki `Window` vardır:
-  - `Kirigami.AbstractApplicationWindow` (Ayarlar/Sohbet) — `visible: false`
-    başlar; `app.openWindow(page)` `mainPage.openPage(...)`, `show()`,
-    `raise()`, `requestActivate()` çağırır. `onClosing` kapatmayı reddedip
-    pencereyi gizler; uygulama widget ile yaşamaya devam eder.
-  - `WidgetView.qml` taşıyan layer-shell `Window` — `org.kde.layershell 1.0`:
-    `layer: LayerOverlay`, `anchors: AnchorRight | (AnchorTop/Bottom veya
-    orta)`, `exclusionZone: -1`, `margins`, `keyboardInteractivity:
-    KeyboardInteractivityNone`, `activateOnShow: false`, `color:
-    "transparent"`, `scope: "dock"` (KWin'de `WindowType::Dock`; Glass
-    efekti dock pencerelerine blur çerçevesi çizmez, `layer: Overlay`
-    sayesinde widget diğer pencerelerin üstünde kalır), `wantsToBeOnActiveScreen:
-    widgetSettings.activeScreen`. Kök pencere olmadığı için açılışta
-    `widgetWindow.show()` açıkça çağrılır.
+- Tema/simgeler `UsakTheme.qml` (`SystemPalette`, `gridUnit`, `smallSpacing`,
+  `largeSpacing`) ve `UsakIcon.qml` (glif) üzerinden gelir; `org.kde.kirigami`
+  importu yoktur (ADR 0015).
+- Altında bir uygulama penceresi (Ayarlar/Sohbet) ve seçilen widget
+  penceresi vardır:
+  - Standart `Window` (Ayarlar/Sohbet) — `visible: false` başlar;
+    `app.openWindow(page)` `mainPage.openPage(...)`, `show()`, `raise()`,
+    `requestActivate()` çağırır. `onClosing` kapatmayı reddedip pencereyi
+    gizler; uygulama widget ile yaşamaya devam eder.
+  - Widget arka ucu `PlatformBridge.widget_backend()` ile seçilir
+    (`USAK_WIDGET_BACKEND=layer-shell|fallback` zorlaması):
+    - `LayerShellWindow.qml` — Wayland + desteklenen masaüstü:
+      `org.kde.layershell 1.0`, `layer: LayerOverlay`, `anchors: AnchorRight |
+      (AnchorTop/Bottom veya orta)`, `exclusionZone: -1`, `margins`,
+      `keyboardInteractivity: KeyboardInteractivityNone`,
+      `activateOnShow: false`, `color: "transparent"`, `scope: "dock"`
+      (KWin'de `WindowType::Dock`; Glass efekti dock pencerelerine blur
+      çerçevesi çizmez, `layer: Overlay` sayesinde widget diğer pencerelerin
+      üstünde kalır), `wantsToBeOnActiveScreen: widgetSettings.activeScreen`.
+      Kök pencere olmadığı için açılışta `widgetWindow.show()` açıkça
+      çağrılır.
+    - `FallbackWidgetWindow.qml` — X11, GNOME, Ubuntu/Unity, Pantheon veya
+      layer-shell eklentisi yoksa: `FramelessWindowHint |
+      WindowStaysOnTopHint | Tool | WindowDoesNotAcceptFocus`, sağ kenarda
+      dikey konum (X11'de ekran geometrisi hesabı), `color: "transparent"`.
+      Eklenti çalışma zamanında yoksa yedeğe sessizce düşülür.
+- **TTS hattı:** `crates/usak-tts` (`text.rs` Türkçe konuşma normalizasyonu,
+  `piper.rs` prosodi argümanları, `openai.rs` opt-in OpenAI uyumlu sağlayıcı,
+  `edge.rs` opt-in Edge neural sağlayıcı + ffmpeg; `discover_tts()` trait
+  object fabrikası) + `apps/usakd/src/voice.rs` (`tts_worker` cümle
+  ön-sentezleme/prefetch, generation tabanlı barge-in). Ayrıntı: ADR 0012–0014.
 - `WidgetView`: büyükçe nesne. Varsayılan `characters` görünümü
   `characters_dir` klasöründeki PNG'leri (`normal.png`, `dusunuyorum.png`,
   `daha fazla dusunuyorum.png`, `bilmiyorum.png`, `bu ne laan.png`,
@@ -204,13 +223,19 @@ Bunlar için sahte/boş crate yoktur.
   ölçekler; en geniş karakter (`bu beni asar`, 1.83) bile pencereye sığar,
   tüm karakterler aynı görsel boyuttadır. Ölçüsü olmayan yeni dosyalar eski
   `PreserveAspectFit` yedeğine düşer.
-- **Global kısayol:** `native/global_shortcut.cpp` (KF6 `KGlobalAccel` +
-  `QAction`) `Ctrl+Alt+U` için `usak_toggle_listen` kaydeder; tetiklenince
-  Rust callback'i bir iş parçacığında `control::toggle_listen_from_env()`
-  çalıştırır. Bu fonksiyon daemon'a bağlanıp etkin oturumu bulur/gerekirse
-  sürdürür ve `voice.listen.toggle` gönderir. Aynı fonksiyon
-  `usak-desktop --toggle-listen` CLI moduyla da çalışır. Kullanıcı kısayolu
-  System Settings üzerinden değiştirebilir (KGlobalAccel Autoloading).
+- **Global kısayol:** `native/global_shortcut.cpp` önce XDG Desktop Portal
+  `org.freedesktop.portal.GlobalShortcuts` kaydını dener (asenkron D-Bus:
+  `CreateSession` → `Response(session_handle)` → `BindShortcuts`
+  (`toggle_listen`, `CTRL+ALT+u`, `"USAK: Dinlemeyi Başlat/Durdur"`) →
+  `Response` → `Activated`). Portal yoksa/başarısızsa derleme sırasında
+  bulunduysa KF6 `KGlobalAccel` + `QAction` (`usak_toggle_listen`) yedeği
+  kullanılır; o da yoksa uyarı basılır ve `usak-desktop --toggle-listen`
+  önerilir. Tetiklenince Rust callback'i bir iş parçacığında
+  `control::toggle_listen_from_env()` çalıştırır; bu fonksiyon daemon'a
+  bağlanıp etkin oturumu bulur/gerekirse sürdürür ve `voice.listen.toggle`
+  gönderir. Aynı fonksiyon `--toggle-listen` CLI moduyla da çalışır.
+- Quick Controls stili: `QT_QUICK_CONTROLS_STYLE` → yoksa KDE masaüstü +
+  `qqc2-desktop-style` kuruluysa `org.kde.desktop` → aksi halde `Fusion`.
 - `ConversationPage` mikrofon düğmesi de basılı tutma yerine tıklama ile
   `voice_listen_toggle` çağırır.
 - Caption kaynağı: bağlantı/oturum durumu, `voice_partial` (dinleme),

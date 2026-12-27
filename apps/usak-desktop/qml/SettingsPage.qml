@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: root
+
+    UsakTheme { id: theme }
 
     property QtObject bridge
     property QtObject workspace
@@ -111,60 +112,60 @@ Item {
 
         ColumnLayout {
             width: scroll.availableWidth
-            spacing: Kirigami.Units.largeSpacing
+            spacing: theme.largeSpacing
 
-            Item { height: Kirigami.Units.largeSpacing }
+            Item { height: theme.largeSpacing }
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: theme.largeSpacing
+                Layout.rightMargin: theme.largeSpacing
 
                 Controls.Label {
                     text: "Ayarlar"
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     font.bold: true
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+                    font.pointSize: Qt.application.font.pointSize * 1.6
                     Layout.fillWidth: true
                 }
 
                 Controls.Label {
                     text: root.connected ? "Daemon bağlı" : "Daemon bağlantısı yok"
-                    color: root.connected ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                    color: root.connected ? theme.textColor : theme.negativeTextColor
                 }
             }
 
-            Kirigami.Card {
+            Controls.Frame {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: theme.largeSpacing
+                Layout.rightMargin: theme.largeSpacing
 
                 contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: theme.smallSpacing
 
                     Controls.Label {
                         text: "Masaüstü widget'ı"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                        font.pointSize: Qt.application.font.pointSize * 1.15
                     }
 
                     Controls.Label {
                         text: "Uygulama açılışta yalnızca sağ kenardaki widget ile başlar. Widget'a sağ tıklayıp Ayarlar'ı seçerek bu pencereyi açabilirsiniz. Değişiklikler anında uygulanır ve otomatik kaydedilir."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Görünüm"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: theme.smallSpacing
 
                         Controls.Button {
                             text: "Karakterler"
@@ -204,7 +205,7 @@ Item {
                         text: root.workspace && root.workspace.characters_dir.length > 0
                               ? "Karakter klasörü: " + root.workspace.characters_dir
                               : "Karakter klasörü bulunamadı. Proje kökündeki karakterler/ klasörünü veya USAK_CHARACTERS_DIR ortam değişkenini kullanın."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         opacity: 0.8
                         wrapMode: Text.WrapAnywhere
                         Layout.fillWidth: true
@@ -213,7 +214,7 @@ Item {
                     Controls.Label {
                         visible: root.widgetSettings && root.widgetSettings.appearance === "characters"
                         text: "Karakterler duruma göre otomatik seçilir: normal → düşünüyorum / daha fazla düşünüyorum → yanıtın içeriğine göre uygun tepki (ok anlaşıldı, sırıtma, güzel fikir, bilmiyorum vb.)."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         opacity: 0.8
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
@@ -221,7 +222,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: theme.smallSpacing
                         visible: root.widgetSettings && root.widgetSettings.appearance === "custom"
 
                         Controls.TextField {
@@ -245,13 +246,13 @@ Item {
 
                     GridLayout {
                         columns: 2
-                        columnSpacing: Kirigami.Units.largeSpacing
-                        rowSpacing: Kirigami.Units.smallSpacing
+                        columnSpacing: theme.largeSpacing
+                        rowSpacing: theme.smallSpacing
                         Layout.fillWidth: true
 
                         Controls.Label {
                             text: "Boyut"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                         }
                         Controls.ComboBox {
@@ -267,7 +268,7 @@ Item {
 
                         Controls.Label {
                             text: "Dikey konum"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                         }
                         Controls.ComboBox {
@@ -283,12 +284,12 @@ Item {
 
                         Controls.Label {
                             text: "Sağ kenar boşluğu"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
+                            spacing: theme.smallSpacing
 
                             Controls.Slider {
                                 Layout.fillWidth: true
@@ -305,8 +306,8 @@ Item {
                             }
                             Controls.Label {
                                 text: (root.widgetSettings ? root.widgetSettings.margin : 24) + " px"
-                                color: Kirigami.Theme.textColor
-                                Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                                color: theme.textColor
+                                Layout.preferredWidth: theme.gridUnit * 3
                             }
                         }
                     }
@@ -343,7 +344,7 @@ Item {
 
                     Controls.Label {
                         text: "Widget menüsü: sağ tık → Ayarlar / Sohbeti Aç / Çıkış. Pencereyi kapatmak uygulamayı durdurmaz; yalnızca gizler."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         opacity: 0.8
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
@@ -351,37 +352,37 @@ Item {
                 }
             }
 
-            Kirigami.Card {
+            Controls.Frame {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: theme.largeSpacing
+                Layout.rightMargin: theme.largeSpacing
 
                 contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: theme.smallSpacing
 
                     Controls.Label {
                         text: "Ses cihazları (PipeWire)"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                        font.pointSize: Qt.application.font.pointSize * 1.15
                     }
 
                     Controls.Label {
                         text: "Mikrofon yakalama `pw-record`, seslendirme `pw-play` ile çalışır. Cihaz seçimi daemon sürecinde tutulur; boş seçim sistem varsayılanını kullanır."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
 
                     GridLayout {
                         columns: 2
-                        columnSpacing: Kirigami.Units.largeSpacing
-                        rowSpacing: Kirigami.Units.smallSpacing
+                        columnSpacing: theme.largeSpacing
+                        rowSpacing: theme.smallSpacing
                         Layout.fillWidth: true
 
                         Controls.Label {
                             text: "Mikrofon (kaynak)"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                         }
 
@@ -404,7 +405,7 @@ Item {
 
                         Controls.Label {
                             text: "Hoparlör (çıkış)"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                         }
 
@@ -439,38 +440,38 @@ Item {
                 }
             }
 
-            Kirigami.Card {
+            Controls.Frame {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
-                Layout.bottomMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: theme.largeSpacing
+                Layout.rightMargin: theme.largeSpacing
+                Layout.bottomMargin: theme.largeSpacing
 
                 contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: theme.smallSpacing
 
                     Controls.Label {
                         text: "Bağlantı bilgisi"
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         font.bold: true
                     }
 
                     Controls.Label {
                         text: "Ajan modelleri OpenCode ACP oturumunun `configOptions` yanıtından gelir; bu ekrandan değiştirilmez."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Daemon socket: " + root.socketPath
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WrapAnywhere
                         Layout.fillWidth: true
                     }
 
                     Controls.Label {
                         text: "Socket yolu geliştirme/test amacıyla USAK_SOCKET, veritabanı USAK_DB_PATH ortam değişkeniyle geçersiz kılınabilir. Kimlik bilgileri ve ham ses kayıtları veritabanına yazılmaz."
-                        color: Kirigami.Theme.textColor
+                        color: theme.textColor
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }

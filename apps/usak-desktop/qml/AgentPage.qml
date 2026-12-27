@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: root
+
+    UsakTheme { id: theme }
 
     property QtObject workspace
     property QtObject bridge
@@ -67,25 +68,25 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing
-        spacing: Kirigami.Units.largeSpacing
+        anchors.margins: theme.largeSpacing
+        spacing: theme.largeSpacing
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: theme.smallSpacing
 
             Controls.Label {
                 text: "OpenCode Ajanı"
-                color: Kirigami.Theme.textColor
+                color: theme.textColor
                 font.bold: true
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
+                font.pointSize: Qt.application.font.pointSize * 1.6
             }
 
             Item { Layout.fillWidth: true }
 
             Controls.Label {
                 text: root.connected ? "Daemon bağlı" : "Daemon bağlantısı yok"
-                color: root.connected ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                color: root.connected ? theme.textColor : theme.negativeTextColor
             }
 
             Controls.Button {
@@ -102,18 +103,18 @@ Item {
         Rectangle {
             visible: root.lastError.length > 0
             Layout.fillWidth: true
-            implicitHeight: errorLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
-            radius: Kirigami.Units.smallSpacing
-            color: Kirigami.Theme.backgroundColor
+            implicitHeight: errorLabel.implicitHeight + theme.largeSpacing * 2
+            radius: theme.smallSpacing
+            color: theme.backgroundColor
             border.width: 1
-            border.color: Kirigami.Theme.negativeTextColor
+            border.color: theme.negativeTextColor
 
             Controls.Label {
                 id: errorLabel
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
+                anchors.margins: theme.largeSpacing
                 text: root.lastError
-                color: Kirigami.Theme.negativeTextColor
+                color: theme.negativeTextColor
                 wrapMode: Text.WordWrap
             }
         }
@@ -126,74 +127,74 @@ Item {
 
             ColumnLayout {
                 width: scroll.availableWidth
-                spacing: Kirigami.Units.largeSpacing
+                spacing: theme.largeSpacing
 
-                Kirigami.Card {
+                Controls.Frame {
                     Layout.fillWidth: true
                     contentItem: ColumnLayout {
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: theme.smallSpacing
 
                         Controls.Label {
                             text: "Ajan durumu"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                            font.pointSize: Qt.application.font.pointSize * 1.2
                         }
 
                         GridLayout {
                             columns: 2
-                            columnSpacing: Kirigami.Units.largeSpacing
-                            rowSpacing: Kirigami.Units.smallSpacing
+                            columnSpacing: theme.largeSpacing
+                            rowSpacing: theme.smallSpacing
                             Layout.fillWidth: true
 
-                            Controls.Label { text: "Görünen ad"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "Görünen ad"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent ? (root.agent.display_name || "-") : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "Kullanılabilir"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "Kullanılabilir"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent ? (root.agent.available ? "Evet" : "Hayır") : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "Sürüm"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "Sürüm"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent && root.agent.version ? root.agent.version : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "İkili yolu"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "İkili yolu"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent && root.agent.binary_path ? root.agent.binary_path : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "Kimlik doğrulama"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "Kimlik doğrulama"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent ? root.authLabel(root.agent.auth_state) : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "Bağlantı"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "Bağlantı"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent ? (root.agent.connection_state || "-") : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 Layout.fillWidth: true
                             }
 
-                            Controls.Label { text: "ACP sürümü"; color: Kirigami.Theme.textColor; font.bold: true }
+                            Controls.Label { text: "ACP sürümü"; color: theme.textColor; font.bold: true }
                             Controls.Label {
                                 text: root.agent && root.agent.protocol_version ? String(root.agent.protocol_version) : "-"
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 Layout.fillWidth: true
                             }
                         }
@@ -203,7 +204,7 @@ Item {
                             text: root.agent && root.agent.auth_guidance
                                   ? ("Kimlik doğrulama yönlendirmesi: " + root.agent.auth_guidance)
                                   : ""
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             wrapMode: Text.WrapAnywhere
                             Layout.fillWidth: true
                         }
@@ -213,16 +214,16 @@ Item {
                             text: root.agent && root.agent.last_connection_result
                                   ? ("Son bağlantı sonucu: " + root.agent.last_connection_result)
                                   : ""
-                            color: Kirigami.Theme.negativeTextColor
+                            color: theme.negativeTextColor
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
 
-                        Kirigami.Separator { Layout.fillWidth: true }
+                        Rectangle { Layout.preferredHeight: 1; color: theme.borderColor; Layout.fillWidth: true }
 
                         Controls.Label {
                             text: "Bildirilen yetenekler (ACP initialize yanıtından)"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
@@ -230,8 +231,8 @@ Item {
 
                         GridLayout {
                             columns: 2
-                            columnSpacing: Kirigami.Units.largeSpacing
-                            rowSpacing: Kirigami.Units.smallSpacing
+                            columnSpacing: theme.largeSpacing
+                            rowSpacing: theme.smallSpacing
                             Layout.fillWidth: true
 
                             Repeater {
@@ -240,7 +241,7 @@ Item {
                                 delegate: Controls.Label {
                                     required property var modelData
                                     text: modelData.label + ": " + (modelData.value ? "var" : "yok")
-                                    color: modelData.value ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                                    color: modelData.value ? theme.textColor : theme.disabledTextColor
                                     Layout.fillWidth: true
                                 }
                             }
@@ -248,28 +249,28 @@ Item {
                     }
                 }
 
-                Kirigami.Card {
+                Controls.Frame {
                     Layout.fillWidth: true
                     contentItem: ColumnLayout {
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: theme.smallSpacing
 
                         Controls.Label {
                             text: "Yeni oturum (isteğe bağlı)"
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             font.bold: true
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                            font.pointSize: Qt.application.font.pointSize * 1.2
                         }
 
                         Controls.Label {
                             text: "Çalışma klasörünüzü yazıp yeni oturum açabilirsiniz. Uygulama açılışta sizin için otomatik olarak bir oturum hazırlar; ekstra işlem gerekmez."
-                            color: Kirigami.Theme.textColor
+                            color: theme.textColor
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
+                            spacing: theme.smallSpacing
 
                             Controls.TextField {
                                 id: cwdField
@@ -292,15 +293,15 @@ Item {
 
                 Controls.Label {
                     text: "Oturumlar (" + root.sessions.length + ")"
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     font.bold: true
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                    font.pointSize: Qt.application.font.pointSize * 1.2
                 }
 
                 Controls.Label {
                     visible: root.sessions.length === 0
                     text: "Kayıtlı OpenCode oturumu yok. Bir çalışma klasörüyle yeni oturum oluşturun."
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -318,25 +319,25 @@ Item {
                                                              : "Başlıksız oturum"
 
                         Layout.fillWidth: true
-                        implicitHeight: sessionContent.implicitHeight + Kirigami.Units.largeSpacing
-                        radius: Kirigami.Units.smallSpacing
-                        color: Kirigami.Theme.alternateBackgroundColor
+                        implicitHeight: sessionContent.implicitHeight + theme.largeSpacing
+                        radius: theme.smallSpacing
+                        color: theme.alternateBackgroundColor
                         border.width: active ? 2 : 1
-                        border.color: active ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                        border.color: active ? theme.highlightColor : theme.disabledTextColor
 
                         ColumnLayout {
                             id: sessionContent
                             anchors.fill: parent
-                            anchors.margins: Kirigami.Units.smallSpacing
-                            spacing: Kirigami.Units.smallSpacing
+                            anchors.margins: theme.smallSpacing
+                            spacing: theme.smallSpacing
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
+                                spacing: theme.smallSpacing
 
                                 Controls.Label {
                                     text: sessionCard.titleText
-                                    color: Kirigami.Theme.textColor
+                                    color: theme.textColor
                                     font.bold: true
                                     wrapMode: Text.WrapAnywhere
                                     Layout.fillWidth: true
@@ -345,15 +346,15 @@ Item {
                                 Controls.Label {
                                     text: root.sessionStateLabel(sessionCard.modelData.state)
                                     color: sessionCard.modelData.state === "error"
-                                           ? Kirigami.Theme.negativeTextColor
-                                           : Kirigami.Theme.textColor
+                                           ? theme.negativeTextColor
+                                           : theme.textColor
                                     font.bold: true
                                 }
                             }
 
                             Controls.Label {
                                 text: "Çalışma klasörü: " + sessionCard.modelData.working_directory
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }
@@ -361,7 +362,7 @@ Item {
                             Controls.Label {
                                 text: "Yerel oturum: " + sessionCard.modelData.local_session_id
                                       + " · Uzak oturum: " + sessionCard.modelData.remote_session_id
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }
@@ -370,14 +371,14 @@ Item {
                                 text: "Ajan: " + sessionCard.modelData.agent_type
                                       + " · ACP v" + sessionCard.modelData.protocol_version
                                       + " · Güncelleme: " + sessionCard.modelData.updated_at
-                                color: Kirigami.Theme.textColor
+                                color: theme.textColor
                                 wrapMode: Text.WrapAnywhere
                                 Layout.fillWidth: true
                             }
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
+                                spacing: theme.smallSpacing
 
                                 Controls.Button {
                                     text: sessionCard.active ? "Aktif Sohbet" : "Sohbette Aç"
@@ -423,7 +424,7 @@ Item {
 
                 Controls.Label {
                     text: "Not: Sürdürme (resume) ACP `session/resume` kullanır; OpenCode eski konuşma geçmişini yeniden oynatmaz, geçmiş USAK'ın yerel SQLite veritabanından yüklenir. `session/load` ile yeniden oynatma bu arayüzde kullanılmaz."
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }

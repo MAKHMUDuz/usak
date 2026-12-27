@@ -1,38 +1,10 @@
-use std::ffi::{c_char, c_int, CString};
-use std::path::PathBuf;
+//! Karakter PNG klasörü keşfi ve saydam kenar ölçümü (`QImage`).
 
-/// Kullanıcının karakter PNG klasörünü bulur (USAK_CHARACTERS_DIR, XDG veri
-/// dizini, proje kökü `karakterler/`, çalışma dizini).
+use std::ffi::{c_char, c_int, CString};
+
+/// Kullanıcının karakter klasörünü ortak `usak-config` mantığıyla bulur.
 pub(super) fn discover_characters_dir() -> String {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(value) = std::env::var_os("USAK_CHARACTERS_DIR") {
-        if !value.is_empty() {
-            candidates.push(PathBuf::from(value));
-        }
-    }
-    if let Some(value) = std::env::var_os("XDG_DATA_HOME") {
-        candidates.push(PathBuf::from(value).join("usak").join("karakterler"));
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        candidates.push(home.join(".local/share/usak/karakterler"));
-        candidates.push(home.join(".config/usak/karakterler"));
-    }
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("karakterler"),
-    );
-    candidates.push(PathBuf::from("karakterler"));
-    for candidate in candidates {
-        if candidate.is_dir() {
-            if let Ok(canonical) = candidate.canonicalize() {
-                return canonical.to_string_lossy().into_owned();
-            }
-        }
-    }
-    String::new()
+    usak_config::discover_characters_dir()
 }
 
 extern "C" {

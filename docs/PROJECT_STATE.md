@@ -5,7 +5,7 @@ tamamlanan fazların doğrulama kanıtlarını tarihsel kayıt olarak tutar; gü
 durum değiştikçe bu dosya güncellenir.
 
 **Son tamamlanan faz:** PHASE 2 (OpenCode ACP v1) + PHASE 3 (yerel Türkçe ses)
-**Tarih:** 2026-12-26
+**Tarih:** 2026-12-27
 **Proje dizini:** `$HOME/Projects/usak` (git deposu, `main` dalı; son
 commit `68c66bc` eski JARVIS adıyla; rename + cursor düzeltmesi + PHASE 2/3
 değişiklikleri çalışma ağacında **commit edilmemiş/untracked**)
@@ -65,6 +65,20 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
   konuşma kıvılcımları ve o an okunan cümleyi gösteren `SpeechCaption` olayı
   gerçek Wayland ekran görüntüleriyle doğrulandı. Gerçek fare tıklaması/sağ
   tıkı ve basılı tutma kullanıcı testine kaldı.
+- **Linux masaüstü taşınabilirliği (ADR 0015, issue #2):** QML'den Kirigami
+  bağımlılığı kaldırıldı (`UsakTheme.qml` SystemPalette tabanlı tema,
+  `UsakIcon.qml` glif simgeler); widget arka ucu `PlatformBridge` ile seçilir
+  (Wayland layer-shell veya X11/GNOME için çerçevesiz, üstte, odak çalmayan
+  yedek pencere; `USAK_WIDGET_BACKEND` zorlaması); Quick Controls stili KDE
+  dışında `Fusion`'a düşer; global kısayol önce XDG Desktop Portal
+  `GlobalShortcuts`, yoksa KF6 `KGlobalAccel`, ikisi de yoksa
+  `usak-desktop --toggle-listen` CLI yolu. `build.rs` Qt6 `moc`'u
+  `pkg-config`/`qmake6`/yaygın dizinlerden sürüm doğrulamasıyla bulur; KF6
+  `KGlobalAccel` koşullu derlenir. Sahte D-Bus portalıyla `CreateSession →
+  BindShortcuts → Activated → Rust callback` doğrulandı; gerçek KDE Wayland
+  oturumunda izole `layer-shell` ve `fallback` arka uçları QML hatasız açıldı.
+  KDE dışı gerçek masaüstü oturumları, tray entegrasyonu ve PulseAudio-only
+  ses henüz yok/doğrulanmadı.
 - **Karakterler + dikte + global kısayol (ADR 0010):** Varsayılan widget
   görünümü kullanıcının `karakterler/` klasöründeki PNG'ler; çerçeve/caption
   kutusu yok, aynı widget boyutu. Durum makinesi: normal → düşünüyorum /
@@ -107,9 +121,10 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
   ilgili özellik dürüst hata verir.
 - TTS lisansı: `piper1-gpl` GPL-3.0-or-later, ses modeli CC BY-NC-SA 4.0
   (ticari dağıtım uygun değil) — ADR 0008.
-- Codex/Claude/Gemini adaptörleri, terminal/PTY, politika motoru, plugin/MCP,
-  yapılandırma dosyası, sistem tepsisi/autostart, gizli bilgi deposu, release
-  profili, soak testleri: **yok** (sonraki fazlar).
+- Codex/Claude/Gemini adaptörleri, terminal/PTY, politika motoru, plugin
+  sistemi, yapılandırma dosyası, sistem tepsisi/autostart, gizli bilgi deposu,
+  release profili, soak testleri: **yok** (sonraki fazlar). Yerel stdio MCP
+  sunucusu (`usak-mcp`) ve `usakd doctor` ilk P0 dilimi olarak eklendi.
 
 ## 3. Derleme, lint ve test sonuçları
 
@@ -117,16 +132,19 @@ süreçlerle doğrulandı; arayüz etkileşimi ve birkaç senaryo doğrulanmadı
 |---|---|
 | `cargo fmt --all -- --check` | Başarılı (yazıldı, kontrol edildi) |
 | `cargo check --workspace` | Başarılı |
-| `cargo test --workspace` | **72 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 3; ipc 12) |
+| `cargo test --workspace` | **98 test, 0 başarısız** (gerçek OpenCode testleri 2 dahil; usakd birim 7; usak-mcp 8; ipc 12; tts 14; desktop 14) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Başarılı, uyarı yok |
 | `cargo build -p usakd -p usak-desktop` | Başarılı |
 | Offscreen `usak-desktop` + canlı daemon | `ui.ready` + otomatik oturum oluşturma/sürdürme, `connected=true`, QML kök hatası yok |
 | Gerçek Wayland pencere (yeni Sohbet) | Varsayılan sayfa Sohbet; otomatik oturum; `voice_listen_start` Rust'a ulaştı; `Dinliyorum…` + halka/dalga + kısmi transkript ekran görüntüsünde |
 | Gerçek E2E (Python IPC istemcileri) | Metin/OpenCode, araç olayları, restart-resume, iki sesli tur, barge-in, varsayılan mikrofon testleri geçti (ayrıntı: `docs/TESTING.md` §4) |
 
-Test dağılımı: domain 10, config 7, logging 2, ipc 10, persistence 2,
-audio 6, stt 1, tts 4, adaptör birim 8 + gerçek 2, usakd birim 3 + entegrasyon 5,
-desktop 10 = **72** (ipc `SpeechCaption` + `voice.listen.toggle` sözleşme testleri dahil).
+Test dağılımı: domain 10, config 7, logging 2, ipc 12, persistence 2,
+audio 6, stt 1, tts 14, adaptör birim 8 + gerçek 2, usakd birim 7 (doctor 2 +
+voice 5) + entegrasyon 5, usak-mcp 8, desktop 14 (10 + PlatformBridge 3 +
+stil 1) = **98** (ipc `SpeechCaption` + `voice.listen.toggle`, doktor raporu,
+hızlı komutlar, MCP protokolü, TTS normalizasyonu, Edge/OpenAI sağlayıcıları
+ve masaüstü arka uç seçimi testleri dahil).
 
 ## 4. Performans özeti (debug, tek örneklem)
 
@@ -180,7 +198,7 @@ değiştirilmedi. Ayrıntı: `docs/DEPENDENCY_AUDIT.md`.
   `docs/PROTOCOLS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`,
   `docs/PERFORMANCE.md`, `docs/SECURITY_MODEL.md`,
   `docs/DEPENDENCY_AUDIT.md`, `docs/ROADMAP.md`
-- ADR: `0001`–`0008` (`docs/adr/`)
+- ADR: `0001`–`0015` (`docs/adr/`)
 
 ## 8. Sonraki adım (öneri)
 

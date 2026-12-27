@@ -2,17 +2,19 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls as Controls
 import QtCore
-import org.kde.kirigami as Kirigami
-import org.kde.layershell 1.0 as LayerShell
 import org.usak.desktop
 
-// Görünmez kök: uygulama açılışta yalnızca sağdaki layer-shell widget'ını
-// gösterir. Ayarlar/sohbet penceresi ise gizli başlar ve widget menüsünden
-// açılır. Tüm iş mantığı Rust köprülerindedir.
+// Görünmez kök: uygulama açılışta yalnızca sağdaki widget'ı gösterir.
+// Widget arka ucu masaüstüne göre seçilir:
+//   - Wayland + layer-shell (KDE, Hyprland/wlroots, ...): LayerShellWindow
+//   - diğerleri (X11, GNOME, layer-shell eklentisi yok): FallbackWidgetWindow
+// Ayarlar/sohbet penceresi gizli başlar ve widget menüsünden açılır.
 Item {
     id: app
     width: 0
     height: 0
+
+    UsakTheme { id: theme }
 
     readonly property int artSize: widgetSettings.size === "small"
                                    ? 104
@@ -21,6 +23,8 @@ Item {
     readonly property int widgetHeight: widgetSettings.showCaption
                                         ? artSize + 124
                                         : artSize + 56
+    property var widgetWindow: null
+    property bool layerShellActive: false
 
     function openWindow(page) {
         if (page && page.length > 0) {
@@ -29,6 +33,55 @@ Item {
         mainWindow.show()
         mainWindow.raise()
         mainWindow.requestActivate()
+    }
+
+    function createWidgetWindow() {
+        if (platform.widget_backend() === "layer-shell") {
+            const layerComponent = Qt.createComponent(Qt.resolvedUrl("LayerShellWindow.qml"))
+            if (layerComponent.status === Component.Ready) {
+                const layerWindow = layerComponent.createObject(app, {
+                    appRoot: app,
+                    workspace: workspace,
+                    widgetSettings: widgetSettings
+                })
+                if (layerWindow) {
+                    app.widgetWindow = layerWindow
+                    app.layerShellActive = true
+                }
+            } else {
+                console.warn("layer-shell kullanılamıyor, normal pencereye geçiliyor: "
+                             + layerComponent.errorString())
+            }
+        }
+        if (!app.widgetWindow) {
+            const fallbackComponent = Qt.createComponent(Qt.resolvedUrl("FallbackWidgetWindow.qml"))
+            if (fallbackComponent.status === Component.Ready) {
+                app.widgetWindow = fallbackComponent.createObject(app, {
+                    appRoot: app,
+                    workspace: workspace,
+                    widgetSettings: widgetSettings
+                })
+            } else {
+                console.error("widget penceresi oluşturulamadı: "
+                              + fallbackComponent.errorString())
+            }
+        }
+        if (app.widgetWindow) {
+            app.widgetWindow.openSettingsRequested.connect(function () {
+                app.openWindow("settings")
+            })
+            app.widgetWindow.openConversationRequested.connect(function () {
+                app.openWindow("conversation")
+            })
+            app.widgetWindow.quitRequested.connect(function () {
+                Qt.quit()
+            })
+            app.widgetWindow.show()
+        }
+    }
+
+    PlatformBridge {
+        id: platform
     }
 
     DaemonBridge {
@@ -54,14 +107,14 @@ Item {
     }
 
     // Ayarlar / sohbet penceresi — açılışta gizli, kapatınca yalnızca gizlenir.
-    Kirigami.AbstractApplicationWindow {
+    Controls.ApplicationWindow {
         id: mainWindow
         title: "USAK"
         visible: false
-        width: Kirigami.Units.gridUnit * 64
-        height: Kirigami.Units.gridUnit * 42
-        minimumWidth: Kirigami.Units.gridUnit * 46
-        minimumHeight: Kirigami.Units.gridUnit * 30
+        width: Math.max(900, theme.gridUnit * 64)
+        height: Math.max(600, theme.gridUnit * 42)
+        minimumWidth: theme.gridUnit * 46
+        minimumHeight: theme.gridUnit * 30
 
         onClosing: function (close) {
             close.accepted = false
@@ -77,53 +130,10 @@ Item {
         }
     }
 
-    // Sağ kenarda, diğer pencerelerin üstünde duran şeffaf layer-shell widget'ı.
-    Window {
-        id: widgetWindow
-        visible: true
-        color: "transparent"
-        title: "USAK Widget"
-        width: app.widgetWidth
-        height: app.widgetHeight
-
-        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.anchors: LayerShell.Window.AnchorRight
-            | (widgetSettings.vertical === "top"
-               ? LayerShell.Window.AnchorTop
-               : (widgetSettings.vertical === "bottom"
-                  ? LayerShell.Window.AnchorBottom
-                  : 0))
-        LayerShell.Window.exclusionZone: -1
-        LayerShell.Window.margins.right: widgetSettings.margin
-        LayerShell.Window.margins.top: widgetSettings.vertical === "top" ? widgetSettings.margin : 0
-        LayerShell.Window.margins.bottom: widgetSettings.vertical === "bottom" ? widgetSettings.margin : 0
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-        LayerShell.Window.activateOnShow: false
-        LayerShell.Window.wantsToBeOnActiveScreen: widgetSettings.activeScreen
-        // KWin Glass efekti (`BlurNonMatching=true`) tüm pencerelere arkaya cam
-        // çizer; KWin'in layer-shell scope eşlemesinde "dock" WindowType::Dock
-        // olduğu için blur bölgesi hariç tutulur. `layer: Overlay` korunduğundan
-        // widget diğer pencerelerin üstünde kalır. Sistem ayarı değiştirilmez.
-        LayerShell.Window.scope: "dock"
-
-        WidgetView {
-            id: widgetView
-            anchors.fill: parent
-            workspace: workspace
-            widgetSettings: widgetSettings
-            artSize: app.artSize
-            reduceMotion: widgetSettings.reduceMotion
-
-            onOpenSettingsRequested: app.openWindow("settings")
-            onOpenConversationRequested: app.openWindow("conversation")
-            onQuitRequested: Qt.quit()
-        }
-    }
-
     Component.onCompleted: {
         daemon.ready()
         daemon.start()
         workspace.start()
-        widgetWindow.show()
+        createWidgetWindow()
     }
 }

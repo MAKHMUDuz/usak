@@ -3,10 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: scene
+
+    UsakTheme { id: theme }
 
     property var controller
 
@@ -412,7 +413,7 @@ Item {
                         anchors.rightMargin: 10
                         spacing: 8
 
-                        Kirigami.Icon {
+                        UsakIcon {
                             source: menuRow.modelData.icon
                             color: "#f4f6fb"
                             Layout.preferredWidth: 18
@@ -460,7 +461,7 @@ Item {
                 GradientStop { position: 1.0; color: "#3d1ab3" }
             }
 
-            Kirigami.Icon {
+            UsakIcon {
                 anchors.centerIn: parent
                 width: parent.width * 0.42
                 height: width
@@ -482,7 +483,7 @@ Item {
                 GradientStop { position: 1.0; color: "#123c61" }
             }
 
-            Kirigami.Icon {
+            UsakIcon {
                 anchors.centerIn: parent
                 width: parent.width * 0.46
                 height: width

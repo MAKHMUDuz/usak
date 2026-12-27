@@ -1,8 +1,13 @@
-//! Yerel TTS sağlayıcı katmanı (Piper) ve TTS metin filtresi.
+//! TTS sağlayıcı katmanı (Piper + opt-in OpenAI / Edge neural sağlayıcılar) ve
+//! TTS metin filtresi.
 
+pub mod edge;
+pub mod openai;
 pub mod piper;
 pub mod text;
 
+pub use edge::{discover_edge, EdgeTts};
+pub use openai::discover_tts;
 pub use piper::{discover_piper, PiperTts};
 pub use text::{extract_sentences, SpeechFilter};
 
@@ -20,6 +25,8 @@ pub enum TtsError {
     Timeout,
     #[error("TTS ses verisi geçersiz: {0}")]
     InvalidData(String),
+    #[error("TTS HTTP/transport hatası: {0}")]
+    Http(String),
 }
 
 #[derive(Debug, Clone)]

@@ -57,7 +57,9 @@ olmadi`, `cildirdim`). İstekler:
   tıklama `voice.listen.stop` (nihai transkript otomatik gönderilir). Yeni
   `RequestBody::VoiceListenToggle { conversation_id }` (`voice.listen.toggle`)
   kayıt yokken başlatır, kayıt varken bitirir; transkripsiyon/gönderim
-  sürerken `conflict`, ajan yanıt üretirken `conflict` döner.
+  sürerken `conflict` döner. Ajan yanıt üretirken de kayıt başlatılabilir
+  (barge-in/hızlı komutlar); normal mesajın ajana gönderimi tek-tur
+  korumasına takılır.
 - **Global kısayol `Ctrl+Alt+U`:** `native/global_shortcut.cpp` KF6
   `KGlobalAccel` + `QAction` (`usak_toggle_listen`) kaydeder; bileşen
   `usak-desktop` olarak görünür, kullanıcı System Settings → Shortcuts

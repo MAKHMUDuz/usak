@@ -1,6 +1,7 @@
 //! Uygulama başlatma: QGuiApplication + QQmlApplicationEngine.
 
 use std::env;
+use std::path::Path;
 use std::process::ExitCode;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
@@ -8,6 +9,7 @@ use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, Q
 const QML_ENTRY: &str = "qrc:/qt/qml/org/usak/desktop/qml/Main.qml";
 const DESKTOP_FILE_NAME: &str = "org.usak.desktop";
 const KDE_STYLE: &str = "org.kde.desktop";
+const FALLBACK_STYLE: &str = "Fusion";
 
 /// Qt Wayland'in cursor-shape-v1 protokolünü devre dışı bırakan ortam değişkeni.
 /// Qt bu değişkeni virgülle ayrılmış arayüz adları listesi olarak okur.
@@ -57,6 +59,51 @@ fn disable_cursor_shape_protocol() {
     std::env::set_var(DISABLED_WAYLAND_INTERFACES_ENV, updated);
 }
 
+fn choose_quick_style(
+    explicit_style: bool,
+    kde_desktop: bool,
+    kde_style_available: bool,
+) -> Option<&'static str> {
+    if explicit_style {
+        return None;
+    }
+    if kde_desktop && kde_style_available {
+        Some(KDE_STYLE)
+    } else {
+        Some(FALLBACK_STYLE)
+    }
+}
+
+fn desktop_is_kde() -> bool {
+    env::var("XDG_CURRENT_DESKTOP")
+        .map(|desktop| {
+            desktop
+                .split(':')
+                .any(|part| part.trim().eq_ignore_ascii_case("KDE"))
+        })
+        .unwrap_or(false)
+}
+
+fn kde_quick_style_available() -> bool {
+    let mut roots: Vec<String> = env::var("QML_IMPORT_PATH")
+        .map(|value| value.split(':').map(str::to_string).collect())
+        .unwrap_or_default();
+    roots.extend(
+        [
+            "/usr/lib/qt6/qml",
+            "/usr/lib64/qt6/qml",
+            "/usr/lib/x86_64-linux-gnu/qt6/qml",
+            "/usr/lib/aarch64-linux-gnu/qt6/qml",
+            "/usr/share/qt6/qml",
+        ]
+        .into_iter()
+        .map(str::to_string),
+    );
+    roots
+        .iter()
+        .any(|root| Path::new(root).join("org/kde/qqc2desktopstyle").is_dir())
+}
+
 pub fn run() -> ExitCode {
     disable_cursor_shape_protocol();
 
@@ -87,8 +134,12 @@ pub fn run() -> ExitCode {
             .set_application_display_name(&QString::from("USAK"));
     }
 
-    if env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
-        QQuickStyle::set_style(&QString::from(KDE_STYLE));
+    if let Some(style) = choose_quick_style(
+        env::var_os("QT_QUICK_CONTROLS_STYLE").is_some(),
+        desktop_is_kde(),
+        kde_quick_style_available(),
+    ) {
+        QQuickStyle::set_style(&QString::from(style));
     }
 
     // Sistem geneli kısayol: KGlobalAccel (KDE) — Ctrl+Alt+U varsayılan.
@@ -140,6 +191,14 @@ mod tests {
             merge_disabled_wayland_interfaces(Some("   ")),
             "wp_cursor_shape_manager_v1"
         );
+    }
+
+    #[test]
+    fn selects_quick_control_style_by_desktop_without_kde_requirement() {
+        assert_eq!(choose_quick_style(false, true, true), Some(KDE_STYLE));
+        assert_eq!(choose_quick_style(false, true, false), Some(FALLBACK_STYLE));
+        assert_eq!(choose_quick_style(false, false, true), Some(FALLBACK_STYLE));
+        assert_eq!(choose_quick_style(true, true, true), None);
     }
 
     #[test]

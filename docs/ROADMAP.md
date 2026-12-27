@@ -1,6 +1,6 @@
 # USAK — Yol Haritası
 
-**Son güncelleme:** 2026-12-26
+**Son güncelleme:** 2026-12-27
 İşaretler: `[x]` tamamlandı ve kanıtlandı · `[ ]` yapılmadı / doğrulanmadı.
 Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 
@@ -56,13 +56,25 @@ Ayrıntılı kanıt: `docs/PHASE2_3_REPORT.md`, `docs/TESTING.md`.
 - [x] Karakter durumu: `karakterler/` PNG'leri, çerçevesiz widget, duruma göre otomatik karakter seçimi (ADR 0010)
 - [x] Sessiz kayıt koruması: `EnergyVad.saw_speech()` false ise STT'ye göndermeme
 - [x] Tamamen çerçevesiz karakter widget'ı (`scope: "dock"` + `LayerOverlay`; KWin Glass blur'u hariç) ve tüm karakterlerde eşit görsel yükseklik (QImage trim + `character_metrics_json`)
+- [x] `usakd doctor [--json]` ortam/servis teşhisi
+- [x] Deterministik hızlı ses komutları (sesi durdur / kaydı gönderme; model çağrısı yok)
+- [x] `usak-mcp` yerel stdio MCP sunucusu (8 araç; dış ajanlar için)
 - [x] TTS ilk cümle atlama yarışı düzeltmesi (`generation_is_current`, regresyon testi + `"tamam"` E2E)
 - [ ] "Dur, dosyayı değiştirme" kesme senaryosu
 - [ ] Ajan hâlâ üretirken barge-in testi
 - [ ] Wayland arayüzünde gerçek fare tıklamasıyla toggle (dikte) ve ajan konuşurken kıvılcım görselinin manuel doğrulanması
-- [ ] TTS doğallığı: sentez/oynatma prefetch hattı (cümle arası boşluğu kaldır) + daha doğal Türkçe ses modeli araştırması
+- [x] TTS doğallığı (yazılım tarafı): Türkçe metin normalizasyonu (sayı/yüzde/para/saat/kısaltma/URL), prosodi ayarları ve cümle ön-sentezleme (ADR 0012)
+- [x] Sağlayıcı pluggable TTS: Piper varsayılan + opt-in OpenAI uyumlu sağlayıcı, `usakd doctor` raporu (ADR 0013)
+- [x] Opt-in Edge neural TTS (`tr-TR-EmelNeural`/`tr-TR-AhmetNeural`), MP3→PCM16 ffmpeg, canlı E2E (ADR 0014)
+- [ ] Daha doğal **yerel** Türkçe ses modeli/alternatif sağlayıcı araştırması ve insan değerlendirmesi (issue #1)
 - [x] KDE layer-shell yüzen widget: varsayılan açılış, sağ kenar `LayerOverlay`, sağ tık menüsü, gizli ayar/sohbet penceresi, Orb/Arch/Kuru Kafa/Mikrofon/özel görsel, canlı `SpeechCaption`, kalıcı widget ayarları (ADR 0009)
 - [ ] Widget'ta gerçek fare tıklaması (toggle), sağ tık menüsü tıklaması ve ayarlar penceresini kapatma davranışının kullanıcı tarafından doğrulanması
+- [x] QML'den Kirigami bağımlılığını kaldırma (`UsakTheme.qml`, `UsakIcon.qml`), KDE dışında `Fusion` stili (ADR 0015)
+- [x] Widget arka ucu seçimi: Wayland layer-shell / X11-GNOME çerçevesiz odak-çalmayan yedek pencere (`USAK_WIDGET_BACKEND`, ADR 0015)
+- [x] Global kısayolda XDG Desktop Portal `GlobalShortcuts` + KF6 `KGlobalAccel` koşullu yedeği + `--toggle-listen`; sahte portal ve izole KDE Wayland oturumu doğrulaması
+- [x] `build.rs` Qt6 `moc`/pkg-config taşınabilirliği; KDE Frameworks zorunlu derleme bağımlılığı değil
+- [ ] KDE dışı gerçek masaüstü oturumlarında (GNOME, XFCE, COSMIC, Cinnamon, Hyprland/wlroots, MATE, Mir) görsel/etkileşim doğrulaması (issue #2 devamı)
+- [ ] Sistem tepsisi (tray) entegrasyonu ve PulseAudio-only ses arka ucu (issue #2 devamı)
 
 ## PHASE 5 — Multi-Agent Support `[ ]`
 

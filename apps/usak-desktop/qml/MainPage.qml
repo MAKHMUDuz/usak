@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 RowLayout {
     id: root
+
+    UsakTheme { id: theme }
 
     property QtObject bridge
     property QtObject workspace
@@ -37,7 +38,7 @@ RowLayout {
     }
 
     Navigation {
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 15
+        Layout.preferredWidth: theme.gridUnit * 15
         Layout.fillHeight: true
         currentPage: root.currentPage
         onPageRequested: function (page) {
@@ -48,7 +49,7 @@ RowLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        color: Kirigami.Theme.backgroundColor
+        color: theme.backgroundColor
 
         OverviewPage {
             anchors.fill: parent

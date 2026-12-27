@@ -215,11 +215,13 @@ Arayüzde PTT (yenilenen sade Sohbet sayfası):
   değil; `voice_listen_toggle` çağırır. Yeni IPC `voice.listen.toggle`:
   kayıt yokken başlatır, kayıt varken bitirir ve nihai transkripti otomatik
   gönderir; ajan busy veya transkripsiyon sürerken `conflict` döner.
-- **Global `Ctrl+Alt+U`:** KF6 `KGlobalAccel`/`QAction` ile `usak-desktop`
-  bileşeninde `usak_toggle_listen` eylemi; KGlobalAccel callback'i
-  `usak-desktop --toggle-listen` ile aynı `control::toggle_listen_from_env()`
+- **Global `Ctrl+Alt+U`:** Önce XDG Desktop Portal `GlobalShortcuts`
+  (`toggle_listen`, `CTRL+ALT+u`), başarısızsa KF6 `KGlobalAccel`/`QAction`
+  (`usak_toggle_listen`); ikisi de yoksa masaüstü ayarlarından
+  `usak-desktop --toggle-listen` komutuna bağlanabilir. Callback,
+  `--toggle-listen` CLI moduyla aynı `control::toggle_listen_from_env()`
   fonksiyonunu çağırır (daemon'a bağlan, etkin oturumu seç/sürdür, toggle).
-  Kısayol kullanıcı tarafından System Settings'ten değiştirilebilir.
+  KDE'de kısayol System Settings'ten de değiştirilebilir (ADR 0015).
 - **Sessiz kayıt koruması:** `EnergyVad.saw_speech()` false ise nihai kayıt
   STT'ye gönderilmez; "Konuşma algılanamadı; tekrar deneyin." hatası verilir.
   Canlı testte sessiz loopback kaydında whisper'ın hayali metin üretip
@@ -231,9 +233,10 @@ Arayüzde PTT (yenilenen sade Sohbet sayfası):
   `char-thinking`, `char-silent`, `char-reply2`.
 
 ### Masaüstü widget'ı ve canlı caption (2026-12-26)
-- Uygulama açılışta yalnızca sağ kenardaki KDE layer-shell widget'ını açar
-  (`LayerOverlay`, `AnchorRight`, dikey üst/orta/alt, `KeyboardInteractivityNone`,
-  şeffaf). Ayrıntı: ADR 0009.
+- Uygulama açılışta yalnızca sağ kenardaki widget'ı açar; Wayland'da
+  layer-shell varsa `LayerOverlay`, `AnchorRight`, dikey üst/orta/alt,
+  `KeyboardInteractivityNone`, şeffaf; X11/GNOME'da çerçevesiz, üstte, odak
+  çalmayan pencere (ADR 0009, ADR 0015).
 - Widget'ta basılı tutma doğrudan `MouseArea` ile `voice.listen.start/stop`
   çağırır; dinleme sırasında düğme devre dışı kalmadığı için PTT kesilmez.
 - TTS işçisi her cümleyi oynatmaya başladığında yeni `SpeechCaption { text }`
@@ -324,3 +327,51 @@ eşleşmesi).
 - Kısmi transkript için ayrı VAD modeli yoktur; enerji eşiği kullanılır.
 - Piper süreci her cümlede yeniden başlar; ilk ses gecikmesi cümle başına
   ~0,6 sn sentez + model yükleme + oynatma süresidir.
+
+### Doğal Türkçe TTS hattı (2026-12-27, ADR 0012)
+
+- **Metin normalizasyonu (`crates/usak-tts/src/text.rs`):** `SpeechFilter`
+  cümleleri TTS'e vermeden önce `normalize_for_speech` uygular: Türkçe sayı
+  okunuşu (2026 → "iki bin yirmi altı"), ondalık (`3,5`), binlik gruplar
+  (`1.250`), yüzde/binde, para birimleri (`%, ₺, TL, USD, EUR`), saat
+  (`14:30` → "on dört otuz"), kısaltmalar (`Dr.`, `vb.`, `örn.`...), birimler
+  (`km`, `kg`, `MB`, `ms`...) ve URL/e-posta (`bağlantı`, `e-posta adresi`).
+  Kod kimlikleri, dosya adları ve sürüm dizeleri korunur.
+- **Prosodi:** Piper'a `--length-scale`, `--noise-scale`, `--noise-w-scale`
+  geçirilir; varsayılanlar 1.0 / 0.667 / 0.8 (modelin 0.5 / 0.333 düz tonu
+  yerine). `USAK_PIPER_LENGTH_SCALE`, `USAK_PIPER_NOISE_SCALE`,
+  `USAK_PIPER_NOISE_W_SCALE` ile değiştirilebilir.
+- **Ön-sentezleme:** `tts_worker` çalan cümle sürerken kuyruktaki sonraki
+  1–2 cümleyi `tokio::spawn` ile sentezler; cümleler arası sentez boşluğu
+  kalkar. `stop_audio`/barge-in, `stop_rx` nesliyle bekleyen sentez
+  görevlerini iptal eder. Canlı testte iki cümle arası geçiş 0.00 sn ölçüldü.
+
+### Sağlayıcı pluggable TTS ve opt-in OpenAI uyumlu sağlayıcı (2026-12-27, ADR 0013)
+
+- `usak_tts::discover_tts()` artık `Arc<dyn TtsProvider>` döndürür; daemon ve
+  `tts_worker` trait object kullanır. Varsayılan `piper`/`local` değişmez.
+- `USAK_TTS_PROVIDER=openai` ile opt-in HTTP sağlayıcı: `POST
+  {USAK_OPENAI_TTS_BASE_URL}/audio/speech` (`model`, `voice`, `input`,
+  `response_format=wav`, isteğe bağlı `instructions`).
+- `OPENAI_API_KEY` / `USAK_OPENAI_API_KEY` zorunludur ve hiçbir log/hataya
+  yazılmaz; `USAK_OPENAI_TTS_MODEL` (`gpt-4o-mini-tts`), `USAK_OPENAI_TTS_VOICE`
+  (`nova`), `USAK_OPENAI_TTS_INSTRUCTIONS` opsiyoneldir. Yanıt PCM16 WAV
+  ayrıştırılır, stereo mono'ya indirgenir, 32 MiB sınırı vardır.
+- Hugging Face `rhasspy/piper-voices` içinde Türkçe yalnızca `dfki` vardır;
+  resmi alternatif Türkçe Piper modeli yoktur. Bu nedenle daha doğal ses için
+  opt-in bulut sağlayıcı eklendi; daha doğal **yerel** model araştırması açık.
+- `usakd doctor` sağlayıcıya göre rapor verir; anahtarsız OpenAI veya geçersiz
+  sağlayıcı `warn` döndürür. OpenAI entegrasyonu gerçek ağ yerine 127.0.0.1
+  mock HTTP sunucusuyla test edildi.
+
+
+### Opt-in Edge neural TTS (2026-12-27, ADR 0014)
+
+- `USAK_TTS_PROVIDER=edge` ile `crates/usak-tts/src/edge.rs`: `python3 -m
+  edge_tts` ile Türkçe neural ses (`tr-TR-EmelNeural` varsayılan, alternatif
+  `tr-TR-AhmetNeural`), ardından `ffmpeg` ile MP3→PCM16 (24 kHz mono).
+- `USAK_EDGE_PYTHONPATH` `edge_tts` paketini içeren dizin olmalı;
+  `USAK_EDGE_RATE` varsayılan `+0%`. Metin Microsoft çevrimiçi servisine
+  gider, anahtar gerekmez. Varsayılan Piper değişmez.
+- Canlı doğrulama: doğal neural sesle iki cümle (`2026`/`%50`/`14:30`) ve
+  0.00 sn prefetch geçişi. `cargo test --workspace`: 94 test.

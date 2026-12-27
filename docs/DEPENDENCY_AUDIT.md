@@ -1,6 +1,6 @@
 # USAK — Dependency Audit
 
-**Tarih:** 2026-12-26
+**Tarih:** 2026-12-27
 **Kural:** Yeni bir bağımlılık eklenmeden önce mevcut crate ve sistem
 kütüphaneleri değerlendirilir. Sürümler `Cargo.lock` ile sabitlenir.
 
@@ -17,9 +17,9 @@ kütüphaneleri değerlendirilir. Sürümler `Cargo.lock` ile sabitlenir.
 | Qt 6 Declarative | `qt6-declarative` 6.12.1 | Kurulu | QQmlApplicationEngine, QtQuick | 1 |
 | Qt 6 Quick Controls 2 | `qt6-declarative` içinde | Kurulu | QML kontrolleri (`org.kde.desktop` stili ile) | 1 |
 | Qt 6 SVG / Wayland | `qt6-svg`, `qt6-wayland` 6.12.1 | Kurulu | KDE tarzı varlıklar, Wayland oturumu | 1 |
-| Kirigami | `kirigami` 6.33.0 | Kurulu | `org.kde.kirigami` bileşenleri | 1 |
-| QQC2 Desktop Style | `qqc2-desktop-style` 6.33.0 | Kurulu | `org.kde.desktop` QML stili | 1 |
-| Breeze Icons | `breeze-icons` 6.33.0 | Kurulu | Navigasyon/durum ikonları | 1 |
+| Kirigami | `kirigami` 6.33.0 | Kurulu, **gerekmiyor** (ADR 0015) | QML'den çıkarıldı; `UsakTheme.qml`/`UsakIcon.qml` kullanılır | 1 |
+| QQC2 Desktop Style | `qqc2-desktop-style` 6.33.0 | Kurulu, **isteğe bağlı** | Yalnız KDE masaüstünde `org.kde.desktop` stili; yoksa `Fusion` | 1 |
+| Breeze Icons | `breeze-icons` 6.33.0 | Kurulu, **gerekmiyor** | Widget simgeleri `UsakIcon.qml` glifleri; standart Qt denetim ikonları için isteğe bağlı | 1 |
 | `extra-cmake-modules` | `extra-cmake-modules` 6.x | **Kurulu değil** | KDE CMake kurulumu (ECM) | Paketleme (opsiyonel, PHASE 1 engeli değil) |
 | PipeWire | `pipewire` 1.6.12, `pipewire-pulse`, `wireplumber` | Kurulu | Ses yakalama/oynatma | 3 |
 | `libpipewire-0.3` geliştirme | PipeWire API başlıkları (`pkg-config` 1.6.12 görüyor) | Kurulu | Rust ses backend'i | 3 |
@@ -62,8 +62,8 @@ Kesin sürümler `Cargo.lock` dosyasındadır. Bildirim aralıkları:
 
 ## 3. Neden yeni büyük kütüphane yok?
 
-- **GUI çatısı yok (Electron/WebView/iced/egui):** Ürün kararı gereği Qt 6 +
-  QML + Kirigami zorunlu; CXX-Qt resmî KDE Rust köprüsüdür.
+- **GUI çatısı yok (Electron/WebView/iced/egui):** Qt 6 + QML (CXX-Qt resmî
+  Rust köprüsü); Kirigami artık zorunlu değil (ADR 0015).
 - **Async runtime UI'da yok:** Masaüstü köprü iş parçacığı senkron `UnixStream`
   istemcisi kullanır; Qt ana iş parçacığı bloklanmaz. Tokio yalnızca daemon
   tarafındadır.
@@ -128,3 +128,35 @@ lisansına tabidir.
 | KF6 `KGlobalAccel` (`libKF6GlobalAccel.so`, `/usr/include/KF6/KGlobalAccel`) | KDE Framework 6.33 kurulu; yeni paket kurulmadı | `usak_toggle_listen` global kısayolu (`Ctrl+Alt+U`) |
 | Qt6DBus (`libQt6DBus`) + Qt6Gui/Core başlıkları | Qt 6.12.1 ile kurulu | KGlobalAccel bağımlılığı/linki; `native/character_trim.cpp` için `QImage` (QtGui) |
 | `karakterler/*.png` | Kullanıcı klasörü (depo dışında, `.gitignore`) | Durum karakterleri: normal, dusunuyorum, daha fazla dusunuyorum, bilmiyorum, bu ne laan, bu beni asar, nah yapamassin, siritmak, ok anlasildi, aslinda guzel fikrim var, fikrina kabullandim ama hic hos olmadi, cildirdim |
+
+
+## 7. Opt-in OpenAI uyumlu TTS (ADR 0013)
+
+| Bileşen | Durum | Kullanım |
+|---|---|---|
+| `ureq` (mevcut workspace bağımlılığı) | Mevcut; yeni paket yok | `crates/usak-tts/src/openai.rs` içinde opt-in `POST /audio/speech` HTTP isteği |
+| `usak-audio` (workspace crate) | Mevcut; yeni paket yok | OpenAI WAV yanıtını PCM16 olarak ayrıştırma (`parse_wav_pcm16`) ve mono dönüşümü |
+| `OPENAI_API_KEY` / `USAK_OPENAI_API_KEY` | Kullanıcı sırrı; loglanmaz | Yalnızca opt-in OpenAI sağlayıcısı seçildiğinde Authorization header'ına eklenir; hiçbir log/hata metnine yazılmaz |
+
+
+## 8. Opt-in Edge neural TTS (ADR 0014)
+
+| Bileşen | Durum | Kullanım |
+|---|---|---|
+| `edge-tts` (Python paketi) | Kullanıcı alanına kurulur (`venv`/`pip`); sistem paketi yok | `python3 -m edge_tts` ile Türkçe neural ses (`tr-TR-EmelNeural`, `tr-TR-AhmetNeural`); metin Microsoft çevrimiçi servisine gider, anahtar gerekmez |
+| `ffmpeg` | Sistemde mevcut (`/usr/bin/ffmpeg`) | Edge MP3 çıktısını 24 kHz mono PCM16'e dönüştürme; yeni Rust bağımlılığı yok |
+| `tempfile` (workspace crate) | Mevcut; yeni paket yok | Edge sentez/PCM geçici dosyaları için benzersiz tempdir |
+
+
+## 9. Linux masaüstü taşınabilirliği (ADR 0015, issue #2)
+
+| Bileşen | Durum | Kullanım |
+|---|---|---|
+| `Qt6DBus` | Qt 6.12.1 ile kurulu (`pkg-config Qt6DBus`) | XDG Desktop Portal `GlobalShortcuts` istemcisi (`native/global_shortcut.cpp`) |
+| Qt6 `moc` | `/usr/lib/qt6/moc` 6.12.1 (`pkg-config --variable=libexecdir Qt6Core` / `qmake6 -query`) | `build.rs` sürüm doğrulamalı keşif; `/usr/bin/moc` Qt5 5.15 ile karışmaz |
+| `KF6GlobalAccel` | Kurulu, **isteğe bağlı** | Yalnız portal yoksa kullanılan KDE kısayol yedeği; başlık/kütüphane yoksa `USAK_HAVE_KGLOBALACCEL=0` ile derlenir |
+| `layer-shell-qt` | Kurulu, **isteğe bağlı** | KDE/Wayland layer-shell widget penceresi; yoksa `FallbackWidgetWindow.qml` |
+| `qmake6` | `qt6-base` içinde kurulu | `moc` konumu için son çare sorgu |
+| Yeni Rust crate'i | **Yok** | `PlatformBridge` cxx-qt mevcut bağımlılıklarla; `global_shortcut.cpp` yalnız `cc` + Qt6DBus |
+
+KDE masaüstünde ek paket kurulmadı; sistem ayarı değiştirilmedi.

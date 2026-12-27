@@ -8,11 +8,36 @@ use tracing::{error, info};
 use usak_config::UsakPaths;
 use usak_persistence::Persistence;
 use usakd::daemon::DaemonState;
+use usakd::doctor;
 use usakd::startup::{BoundDaemon, Startup};
 use usakd::{service, shutdown, DaemonError};
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    if let Some(command) = std::env::args().nth(1) {
+        match command.as_str() {
+            "doctor" | "--doctor" => {
+                let args: Vec<String> = std::env::args().skip(2).collect();
+                return doctor::run_cli(&args);
+            }
+            "--version" | "-V" => {
+                println!("usakd {}", env!("CARGO_PKG_VERSION"));
+                return ExitCode::SUCCESS;
+            }
+            "--help" | "-h" => {
+                println!(
+                    "USAK daemon\n\nKullanım:\n  usakd                 daemon'u başlat\n  usakd doctor [--json] ortam/servis teşhisi\n  usakd --version       sürüm"
+                );
+                return ExitCode::SUCCESS;
+            }
+            other => {
+                eprintln!("usakd: bilinmeyen komut: {other}");
+                eprintln!("Kullanım: usakd [doctor [--json] | --version | --help]");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
     if let Err(error) = usak_logging::init("usakd", "info") {
         eprintln!("usakd: günlük başlatılamadı: {error}");
         return ExitCode::FAILURE;

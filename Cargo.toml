@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "apps/usakd",
     "apps/usak-desktop",
+    "apps/usak-mcp",
     "crates/usak-domain",
     "crates/usak-config",
     "crates/usak-logging",

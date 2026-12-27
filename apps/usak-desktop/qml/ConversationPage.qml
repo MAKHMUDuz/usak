@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: root
+
+    UsakTheme { id: theme }
 
     property var workspace
     property bool showComposer: false
@@ -131,23 +132,23 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing
-        spacing: Kirigami.Units.smallSpacing
+        anchors.margins: theme.largeSpacing
+        spacing: theme.smallSpacing
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: theme.smallSpacing
 
             Controls.Label {
                 text: "USAK"
-                color: Kirigami.Theme.textColor
+                color: theme.textColor
                 font.bold: true
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.5
+                font.pointSize: Qt.application.font.pointSize * 1.5
             }
 
             Controls.Label {
                 text: "sesli asistan"
-                color: Kirigami.Theme.textColor
+                color: theme.textColor
                 opacity: 0.7
                 Layout.fillWidth: true
             }
@@ -156,13 +157,13 @@ Item {
                 Layout.preferredWidth: 9
                 Layout.preferredHeight: 9
                 radius: 4.5
-                color: root.connected ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                color: root.connected ? theme.positiveTextColor : theme.neutralTextColor
             }
 
             Controls.Label {
                 id: statusDot
                 text: root.connected ? "Bağlı" : "Bağlanıyor…"
-                color: Kirigami.Theme.textColor
+                color: theme.textColor
                 font.bold: true
             }
 
@@ -219,7 +220,7 @@ Item {
                         anchors.centerIn: parent
                         color: "transparent"
                         border.width: 2
-                        border.color: Kirigami.Theme.highlightColor
+                        border.color: theme.highlightColor
 
                         SequentialAnimation on scale {
                             running: root.listening
@@ -266,7 +267,7 @@ Item {
                 radius: width / 2
                 x: orbArea.cx - width / 2
                 y: orbArea.cy - height / 2
-                color: Kirigami.Theme.highlightColor
+                color: theme.highlightColor
 
                 SequentialAnimation on opacity {
                     running: root.speaking
@@ -332,7 +333,7 @@ Item {
                         rotation: index % 2 === 0 ? 0 : 45
                         x: Math.cos(angle) * orbit - width / 2
                         y: Math.sin(angle) * orbit - height / 2
-                        color: index % 2 === 0 ? "#ffd166" : Kirigami.Theme.highlightColor
+                        color: index % 2 === 0 ? "#ffd166" : theme.highlightColor
 
                         SequentialAnimation on scale {
                             running: root.speaking
@@ -385,10 +386,10 @@ Item {
                 background: Rectangle {
                     radius: width / 2
                     color: root.listening
-                           ? Kirigami.Theme.highlightColor
-                           : Kirigami.Theme.alternateBackgroundColor
+                           ? theme.highlightColor
+                           : theme.alternateBackgroundColor
                     border.width: root.listening ? 0 : 2
-                    border.color: root.speaking ? "#ffd166" : Kirigami.Theme.highlightColor
+                    border.color: root.speaking ? "#ffd166" : theme.highlightColor
 
                     Behavior on color {
                         ColorAnimation { duration: 180 }
@@ -396,14 +397,14 @@ Item {
                 }
 
                 contentItem: Item {
-                    Kirigami.Icon {
+                    UsakIcon {
                         anchors.centerIn: parent
                         width: orbArea.orbSize * 0.42
                         height: width
                         source: "audio-input-microphone"
                         color: root.listening
-                               ? Kirigami.Theme.highlightedTextColor
-                               : Kirigami.Theme.highlightColor
+                               ? theme.highlightedTextColor
+                               : theme.highlightColor
                     }
                 }
 
@@ -434,7 +435,7 @@ Item {
                             width: 6
                             height: 8
                             radius: 3
-                            color: Kirigami.Theme.highlightColor
+                            color: theme.highlightColor
 
                             SequentialAnimation on height {
                                 running: root.listening
@@ -462,9 +463,9 @@ Item {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: root.statusTitle
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             font.bold: true
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25
+            font.pointSize: Qt.application.font.pointSize * 1.25
             wrapMode: Text.WordWrap
         }
 
@@ -473,7 +474,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: root.statusDetail.length > 0
             text: root.statusDetail
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             opacity: 0.8
             wrapMode: Text.WordWrap
         }
@@ -483,7 +484,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             visible: root.voicePartial.length > 0
             text: "“" + root.voicePartial + "”"
-            color: Kirigami.Theme.textColor
+            color: theme.textColor
             font.italic: true
             wrapMode: Text.WrapAnywhere
         }
@@ -494,14 +495,14 @@ Item {
             visible: root.errorText.length > 0 && root.activeConversationId.length > 0
             text: root.errorText
             color: root.voiceState === "interrupted"
-                   ? Kirigami.Theme.textColor
-                   : Kirigami.Theme.negativeTextColor
+                   ? theme.textColor
+                   : theme.negativeTextColor
             wrapMode: Text.WrapAnywhere
         }
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            spacing: Kirigami.Units.smallSpacing
+            spacing: theme.smallSpacing
 
             Controls.Button {
                 visible: root.listening
@@ -558,7 +559,7 @@ Item {
         RowLayout {
             visible: root.showComposer
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: theme.smallSpacing
 
             Controls.TextField {
                 id: input

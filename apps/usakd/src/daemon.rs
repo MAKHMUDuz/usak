@@ -38,7 +38,7 @@ use usak_persistence::{
     StoredMessage,
 };
 use usak_stt::{SttProvider, WhisperServerStt};
-use usak_tts::{PiperTts, SpeechFilter};
+use usak_tts::{SpeechFilter, TtsProvider};
 
 use crate::voice::{TtsJob, VoiceRuntime};
 
@@ -77,7 +77,7 @@ pub struct DaemonState {
     pub(crate) conversation_index: Mutex<HashMap<String, String>>,
     pending_permissions: Mutex<HashMap<String, PendingPermission>>,
     pub stt: Option<Arc<WhisperServerStt>>,
-    pub tts: Option<Arc<PiperTts>>,
+    pub tts: Option<Arc<dyn TtsProvider>>,
     pub(crate) tts_tx: mpsc::Sender<TtsJob>,
     pub(crate) stop_tx: watch::Sender<u64>,
     pub(crate) playback_generation: Arc<AtomicU64>,
@@ -93,8 +93,8 @@ impl DaemonState {
         let (events, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
         let (tts_tx, tts_rx) = mpsc::channel::<TtsJob>(TTS_QUEUE_CAPACITY);
         let (stop_tx, _) = watch::channel(0u64);
-        let tts = match usak_tts::discover_piper() {
-            Ok(piper) => Some(Arc::new(piper)),
+        let tts = match usak_tts::discover_tts() {
+            Ok(piper) => Some(piper),
             Err(error) => {
                 warn!(error = %error, "yerel TTS çalışma zamanı bulunamadı");
                 None

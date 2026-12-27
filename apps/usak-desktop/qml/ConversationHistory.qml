@@ -3,10 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 
 Item {
     id: root
+
+    UsakTheme { id: theme }
 
     property var workspace
     property var currentPermission: null
@@ -17,27 +18,27 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Kirigami.Units.smallSpacing
+        spacing: theme.smallSpacing
 
         Rectangle {
             visible: root.currentPermission !== null
             Layout.fillWidth: true
-            implicitHeight: permissionColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
-            radius: Kirigami.Units.smallSpacing
-            color: Kirigami.Theme.alternateBackgroundColor
+            implicitHeight: permissionColumn.implicitHeight + theme.smallSpacing * 2
+            radius: theme.smallSpacing
+            color: theme.alternateBackgroundColor
             border.width: 2
-            border.color: Kirigami.Theme.neutralTextColor
+            border.color: theme.neutralTextColor
 
             ColumnLayout {
                 id: permissionColumn
-                x: Kirigami.Units.smallSpacing
-                y: Kirigami.Units.smallSpacing
-                width: parent.width - Kirigami.Units.smallSpacing * 2
-                spacing: Kirigami.Units.smallSpacing
+                x: theme.smallSpacing
+                y: theme.smallSpacing
+                width: parent.width - theme.smallSpacing * 2
+                spacing: theme.smallSpacing
 
                 Controls.Label {
                     text: "İzin isteği: " + (root.currentPermission ? root.currentPermission.title : "")
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     font.bold: true
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -45,7 +46,7 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: theme.smallSpacing
 
                     Repeater {
                         model: root.currentPermission ? root.currentPermission.options : []
@@ -82,15 +83,15 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 100
-            radius: Kirigami.Units.smallSpacing
-            color: Kirigami.Theme.alternateBackgroundColor
+            radius: theme.smallSpacing
+            color: theme.alternateBackgroundColor
 
             ListView {
                 id: messageList
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.margins: theme.smallSpacing
                 clip: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: theme.smallSpacing
                 model: root.messages
 
                 delegate: Rectangle {
@@ -98,22 +99,22 @@ Item {
                     required property var modelData
                     readonly property bool isUser: modelData.role === "user"
                     width: messageList.width
-                    height: bubbleColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
-                    radius: Kirigami.Units.smallSpacing
-                    color: isUser ? Kirigami.Theme.highlightColor : Kirigami.Theme.backgroundColor
+                    height: bubbleColumn.implicitHeight + theme.smallSpacing * 2
+                    radius: theme.smallSpacing
+                    color: isUser ? theme.highlightColor : theme.backgroundColor
                     border.width: isUser ? 0 : 1
-                    border.color: Kirigami.Theme.disabledTextColor
+                    border.color: theme.disabledTextColor
 
                     ColumnLayout {
                         id: bubbleColumn
-                        x: Kirigami.Units.smallSpacing
-                        y: Kirigami.Units.smallSpacing
-                        width: bubble.width - Kirigami.Units.smallSpacing * 2
+                        x: theme.smallSpacing
+                        y: theme.smallSpacing
+                        width: bubble.width - theme.smallSpacing * 2
                         spacing: 2
 
                         Controls.Label {
                             text: bubble.isUser ? "Siz" : "OpenCode"
-                            color: bubble.isUser ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            color: bubble.isUser ? theme.highlightedTextColor : theme.textColor
                             font.bold: true
                         }
 
@@ -121,7 +122,7 @@ Item {
                             text: bubble.modelData.text.length > 0
                                   ? bubble.modelData.text
                                   : (bubble.modelData.complete ? "(boş yanıt)" : "Yanıt bekleniyor…")
-                            color: bubble.isUser ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                            color: bubble.isUser ? theme.highlightedTextColor : theme.textColor
                             wrapMode: Text.WrapAnywhere
                             Layout.fillWidth: true
                         }
@@ -130,12 +131,12 @@ Item {
 
                 Controls.Label {
                     anchors.centerIn: parent
-                    width: Math.min(parent.width - Kirigami.Units.largeSpacing * 2,
-                                    Kirigami.Units.gridUnit * 24)
+                    width: Math.min(parent.width - theme.largeSpacing * 2,
+                                    theme.gridUnit * 24)
                     visible: root.messages.length === 0
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.textColor
+                    color: theme.textColor
                     opacity: 0.75
                     text: root.ready
                           ? "Henüz konuşma yok. Mikrofona tıklayıp Türkçe konuşun."

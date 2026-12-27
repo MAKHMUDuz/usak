@@ -24,7 +24,22 @@ pub struct PiperTts {
     python_path: PathBuf,
     model_path: PathBuf,
     sample_rate: u32,
+    length_scale: f32,
+    noise_scale: f32,
+    noise_w_scale: f32,
     timeout: Duration,
+}
+
+/// Ortam değişkeninden sınırlı aralıkta prosodi değeri okur.
+///
+/// Geçersiz veya aralık dışı değerler sessizce varsayılana düşer; böylece
+/// yanlış bir ortam değişkeni TTS'i tamamen bozmaz.
+fn env_f32(name: &str, default: f32, min: f32, max: f32) -> f32 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse::<f32>().ok())
+        .filter(|value| value.is_finite() && *value >= min && *value <= max)
+        .unwrap_or(default)
 }
 
 /// Kullanıcı alanındaki Piper Python paketi ve Türkçe modeli bulur.
@@ -54,11 +69,20 @@ pub fn discover_piper() -> Result<PiperTts, TtsError> {
         )));
     }
     let sample_rate = read_sample_rate(&model_path).unwrap_or(22_050);
+    // Modelin kendi config'i (0.5 / 0.333) düz ve robotik bir ton veriyor;
+    // Piper'ın standart aralığına yakın daha canlı varsayılanlar kullanılır.
+    // Kullanıcı isterse ortam değişkenleriyle değiştirebilir.
+    let length_scale = env_f32("USAK_PIPER_LENGTH_SCALE", 1.0, 0.5, 2.0);
+    let noise_scale = env_f32("USAK_PIPER_NOISE_SCALE", 0.667, 0.0, 1.5);
+    let noise_w_scale = env_f32("USAK_PIPER_NOISE_W_SCALE", 0.8, 0.0, 1.5);
     Ok(PiperTts {
         python,
         python_path,
         model_path,
         sample_rate,
+        length_scale,
+        noise_scale,
+        noise_w_scale,
         timeout: Duration::from_secs(90),
     })
 }
@@ -114,6 +138,12 @@ impl TtsProvider for PiperTts {
             .arg("--model")
             .arg(&self.model_path)
             .arg("--output-raw")
+            .arg("--length-scale")
+            .arg(format!("{:.3}", self.length_scale))
+            .arg("--noise-scale")
+            .arg(format!("{:.3}", self.noise_scale))
+            .arg("--noise-w-scale")
+            .arg(format!("{:.3}", self.noise_w_scale))
             .env(
                 "PYTHONPATH",
                 std::env::join_paths(

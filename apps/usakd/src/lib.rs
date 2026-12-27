@@ -5,6 +5,7 @@
 //! hizmetlerini sunar.
 
 pub mod daemon;
+pub mod doctor;
 pub mod service;
 pub mod shutdown;
 pub mod startup;
